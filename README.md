@@ -510,7 +510,7 @@ Dziesięć broni białych w czterech poziomach, każda jako pełny model 3D z te
 | `tomahawk` | tomahawk taktyczny | wojskowa |
 | `palka` | pałka teleskopowa | służbowa |
 
-Broń stoi w modelu pionowo (chwyt na dole), a pozycje w ręce są ustawione jak u mieczy w Minecrafcie (1. i 3. osoba, ekwipunek po skosie). Do sprawdzenia w grze: dokładne położenie chwytu w dłoni. Obrażenia, szybkość i przypisanie do przedmiotu ustawia się po stronie serwera.
+Broń stoi w modelu pionowo (chwyt na dole). W 1. osobie jest obrócona płazem lekko do gracza, ostrze idzie w przód i w górę, a ostrze siekiery i toporka jest skierowane od gracza, a cała broń z jelcem mieści się w prawym dolnym rogu ekranu (wcześniej stała bokiem przy krawędzi i była ucięta). W 3. osobie obrót jak u miecza, chwyt w dłoni; w ekwipunku po skosie. Pozycje są w `DISPLAY` w `zrodla/gen_bronie_biale.py`, a w gotowych zipach i `modele/` zmienia się tylko blok `display`. Obrażenia, szybkość i przypisanie do przedmiotu ustawia się po stronie serwera.
 
 ![Bronie białe](podglady/bronie-biale.png)
 
