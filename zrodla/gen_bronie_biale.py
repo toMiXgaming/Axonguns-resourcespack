@@ -259,12 +259,14 @@ BRONIE = [('rurka', rurka), ('kij', kij), ('maczeta', maczeta), ('toporek', topo
           ('lom', lom), ('kabar', kabar), ('saperka', saperka), ('tomahawk', tomahawk), ('palka', palka)]
 NAZWY = [n for n, _ in BRONIE]
 
-# Pozycje: chwyt (y ok. 3) w dłoni, broń skierowana w przód i lekko w górę jak miecz.
+# Pozycje: chwyt (y ok. 3) w dłoni. 1. osoba: broń obrócona płazem lekko do gracza, ostrze w przód i w górę,
+# cała widoczna w prawym dolnym rogu (wcześniej stała bokiem przy krawędzi ekranu i była ucięta).
+# 3. osoba: obrót jak miecz w vanilli, przesunięcie tak, żeby chwyt (y=3) wypadał tam, gdzie rękojeść miecza.
 DISPLAY = {
-    'thirdperson_righthand': {'rotation': [0, -90, 10], 'translation': [0, 1.0, 0.5], 'scale': [0.85, 0.85, 0.85]},
-    'thirdperson_lefthand': {'rotation': [0, 90, -10], 'translation': [0, 1.0, 0.5], 'scale': [0.85, 0.85, 0.85]},
-    'firstperson_righthand': {'rotation': [0, -90, -20], 'translation': [1.13, 0.8, 1.13], 'scale': [0.68, 0.68, 0.68]},
-    'firstperson_lefthand': {'rotation': [0, 90, 20], 'translation': [1.13, 0.8, 1.13], 'scale': [0.68, 0.68, 0.68]},
+    'thirdperson_righthand': {'rotation': [0, -90, 10], 'translation': [0, 2.3, 0.8], 'scale': [0.85, 0.85, 0.85]},
+    'thirdperson_lefthand': {'rotation': [0, 90, -10], 'translation': [0, 2.3, 0.8], 'scale': [0.85, 0.85, 0.85]},
+    'firstperson_righthand': {'rotation': [0, -60, 15], 'translation': [0, 2.5, -1], 'scale': [0.68, 0.68, 0.68]},
+    'firstperson_lefthand': {'rotation': [0, 60, -15], 'translation': [0, 2.5, -1], 'scale': [0.68, 0.68, 0.68]},
     'gui': {'rotation': [0, 0, -45], 'translation': [-2.5, -2.5, 0], 'scale': [0.6, 0.6, 0.6]},
     'ground': {'rotation': [0, 0, 0], 'translation': [0, -1, 0], 'scale': [0.4, 0.4, 0.4]},
     'fixed': {'rotation': [0, 0, -45], 'translation': [-2.5, -2.5, 0], 'scale': [0.6, 0.6, 0.6]},
