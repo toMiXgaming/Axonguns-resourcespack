@@ -1944,12 +1944,15 @@ void main() {
         }
         fragColor = vec4(spriteBase, axonBase.a);
 
-        // Kursor: krzyżyk z obwódką.
-        vec2 d = abs(floor(mapPixel) - floor(cursorPixel));
-        if ((d.x <= 2.0 && d.y <= 0.0) || (d.y <= 2.0 && d.x <= 0.0)) {
-            fragColor = vec4(1.0);
-        } else if ((d.x <= 3.0 && d.y <= 1.0) || (d.y <= 3.0 && d.x <= 1.0)) {
-            fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+        // Kursor: krzyżyk z obwódką (AxonMap, AxonPlot). Okna ze strzałką (axonHud 10) go nie rysują,
+        // bo inaczej przy strzałce widać drugi kursor.
+        if (axonHud != 10) {
+            vec2 d = abs(floor(mapPixel) - floor(cursorPixel));
+            if ((d.x <= 2.0 && d.y <= 0.0) || (d.y <= 2.0 && d.x <= 0.0)) {
+                fragColor = vec4(1.0);
+            } else if ((d.x <= 3.0 && d.y <= 1.0) || (d.y <= 3.0 && d.x <= 1.0)) {
+                fragColor = vec4(0.0, 0.0, 0.0, 1.0);
+            }
         }
         if (fragColor.a < 0.004) {
             discard;

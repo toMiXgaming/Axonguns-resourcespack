@@ -1031,6 +1031,11 @@ void main() {
             plot = texelFetch(Sampler0, ivec2(24 + x, 0), 0).rgb == expected;
         }
         axonCursor = axonCursorAt(plot ? AXON_PLOT_CURSOR_RANGE : AXON_ITEMS_CURSOR_RANGE);
+        // Okna AxonItems i AxonGuns (bez znacznika mapy AxonPlot, nie pełna mapa klienta) mają własną strzałkę
+        // (UiDisplays), więc krzyżyk z płótna mapy byłby drugim kursorem. 10 = płótno okna ze strzałką.
+        if (!plot && axonHud != 9) {
+            axonHud = 10;
+        }
         // Mapa wypełnia cały ekran (przy 16:9 jest lekko rozciągnięta w poziomie).
         int cols = AXON_COLS * axonDensity;
         int rows = AXON_ROWS * axonDensity;
