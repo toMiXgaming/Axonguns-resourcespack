@@ -167,6 +167,8 @@ def main():
     if axoncore_sprawdz(axoncore):
         raise SystemExit('axoncore: %s' % axoncore_sprawdz(axoncore))
     repl.update(axoncore)
+    import dekoracje_v4
+    repl.update(dekoracje_v4.files())
     repl.update(legacy_models(zin, repl))
     mc = os.path.join(HERE, 'pack.mcmeta')   # owner-edited description, carried over
     if os.path.exists(mc):
@@ -207,6 +209,7 @@ def main():
     axonguns(DST)
     from gen_luski import patch as luski   # łuski AxonGuns axon:luska_* (gen_luski.py)
     luski(DST)
+    dekoracje_v4.verify(DST)
     from sprawdz_paczke import main as sprawdz   # nie zostawiaj uszkodzonej paczki
     if sprawdz([DST]):
         raise SystemExit('paczka nie przeszła sprawdz_paczke.py')
