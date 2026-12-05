@@ -50,6 +50,8 @@ def main():
     files = shader_files()
     files.update(scanner_files())
     overlays = ('axon_shadery/', 'axon_shadery_1_21_0/', 'axon_shadery_1_21_11/')
+    import dekoracje_v4
+    files.update(dekoracje_v4.files())
     for zip_name in ZIPS:
         path = os.path.join(ROOT, zip_name)
         if not os.path.exists(path):
@@ -72,6 +74,8 @@ def main():
     # AxonGuns daje klientom 1.21.11 osobny zip z shaderami w assets/ (bez nakładek): budujemy go od nowa
     import buduj_1_21_11
     buduj_1_21_11.main()
+    for name in ZIPS + [buduj_1_21_11.OUT]:
+        dekoracje_v4.verify(os.path.join(ROOT, name))
 
 
 if __name__ == '__main__':
