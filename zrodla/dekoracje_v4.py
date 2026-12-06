@@ -9,6 +9,8 @@ def files():
         result = {name: z.read(name) for name in z.namelist()}
     with ZipFile(Path(__file__).with_name("meble.zip")) as z:
         result.update({n: z.read(n) for n in z.namelist() if n.startswith("assets/axon/")})
+    import meble_zbiorcze   # zbiorcze regały, lady i ławki dla struktur (meble_zbiorcze.py)
+    result.update(meble_zbiorcze.pliki(result))
     return result
 
 
