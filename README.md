@@ -360,10 +360,12 @@ Każdy wrak ma własną teksturę `axon:item/<wrak>` (ok. 48 pikseli na metr, `s
 | `wrak_autosan` | 3.478 | 1,74 | 2,5 × 10 |
 | `wrak_ursus` | 1.252 | 0,63 | 1,8 × 3,6 |
 | `wrak_wsk` | 1.0 | 0,50 | leży na boku, ok. 1 × 2 |
+| `wrak_czolg` | 3.13 | 1,56 | 3,3 × 9 (z lufą; kadłub 6,2 m, wys. 2,6 m) |
 
 ![Warsztaty i stanowiska](podglady/axoncore-warsztaty.png)
 ![Stanowiska i pojemniki](podglady/axoncore-stanowiska-pojemniki.png)
 ![Wraki](podglady/axoncore-wraki.png)
+![Wrak czołgu](podglady/wrak-czolg.png)
 ![Bloki vanilla](podglady/axoncore-bloki.png)
 ![Narzędzia](podglady/axoncore-narzedzia.png)
 ![Narzędzia stalowe](podglady/narzedzia-stalowe.png)

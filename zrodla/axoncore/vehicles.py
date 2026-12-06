@@ -366,3 +366,67 @@ def wsk():
     v.wheel(17, 2.8, 4.2, 3)
     return v
 V['wrak_wsk'] = wsk()
+
+# ---------------------------------------------------------------- Czołg: średni czołg z demobilu, oliwkowy, porzucony
+def czolg():
+    v = Vehicle(90, 33)                                                      # z lufą; kadłub 6,2 m
+    # gąsienice: górny i dolny bieg, osłona z boku, pięć kół nośnych na stronę
+    for z0, z1, out in ((0, 6.5, -0.3), (26.5, 33, 33.3)):
+        v.b((29, 0, z0), (89, 1.2, z1), 'rubber')                            # dolny bieg
+        v.b((31, 6.8, z0), (88, 8, z1), 'rubber')                            # górny bieg
+        v.b((27, 2, z0), (31, 7, z1), 'rubber', up='rust')                   # koło napinające
+        v.b((86, 2, z0), (91, 7, z1), 'rubber', up='rust')                   # koło napędowe
+        v.b((29, 1.2, z0 + 1), (89, 6.8, z1 - 1), 'steel_dark')
+        for x in (36, 46, 56, 66, 76):
+            k = 1.6
+            side = z0 if out < 0 else z1
+            d = -0.3 if out < 0 else 0.3
+            v.b((x - 4, 3.8 - k, side), (x + 4, 3.8 + k, side + d), 'steel', up='rust')
+            v.b((x - k, 0.2, side), (x + k, 7.4, side + d), 'steel', up='rust')
+            v.b((x - 1, 2.8, side + d), (x + 1, 4.8, side + 2 * d), 'rust')  # piasta
+    # gąsienica zerwana z lewej: ogniwa leżą za czołgiem
+    v.b((89, 0, 0.5), (90, 0.8, 6), 'rubber')
+    # błotniki
+    v.b((27, 8, -0.4), (90, 8.6, 6.8), 'olive_chipped')
+    v.b((27, 8, 26.2), (90, 8.6, 33.4), 'olive_chipped')
+    # kadłub: pochylony pancerz przodu, korpus, pokrywa silnika
+    v.b((28, 3, 6.5), (31, 8.5, 26.5), 'olive_chipped')
+    v.b((31, 3, 6.5), (35, 10.5, 26.5), 'olive_chipped')
+    v.b((35, 3, 6.5), (89, 12, 26.5), 'olive', down='steel_dark')
+    v.b((66, 12, 8), (87, 12.4, 25), 'steel_dark')                          # żaluzje silnika
+    for x in (68, 72, 76, 80, 84):
+        v.b((x, 12.4, 9), (x + 0.6, 12.7, 24), 'rust')
+    v.b((33, 10.5, 8), (36, 11.5, 12), 'steel_dark')                        # właz kierowcy
+    v.b((31.6, 9.5, 8.5), (32, 10.3, 11), 'glass')                          # peryskop
+    v.b((27.6, 6, 7.5), (28.1, 7.5, 9.5), 'headlight')                      # reflektory
+    v.b((27.6, 6, 23.5), (28.1, 7.5, 25.5), 'headlight')
+    # zbiorniki zewnętrzne i beczki na prawym błotniku
+    v.b((56, 8.6, 27.5), (70, 11.6, 32), 'olive_chipped', up='rust')
+    for x in (80, 84.5):
+        v.b((x, 8.6, 27.5), (x + 4, 12.6, 32), 'rust_heavy')
+    v.b((88.5, 5, 9), (89.4, 7, 13), 'taillight')
+    v.b((88.5, 5, 20), (89.4, 7, 24), 'taillight')
+    # wieża: zaokrąglona kopuła (każda warstwa to krzyż dwóch prostopadłościanów)
+    cx, cz = 48.0, 16.5
+    for y0, y1, rx, rz, cut, tex in ((12, 15, 11.5, 9.5, 3, 'olive'), (15, 17.5, 10.5, 8.5, 3, 'olive_chipped'),
+                                     (17.5, 19.5, 9, 7, 2.5, 'olive_chipped'), (19.5, 21, 7, 5.5, 2, 'olive_chipped'),
+                                     (21, 22, 5, 4, 1.5, 'rust_heavy')):
+        v.b((cx - rx, y0, cz - rz + cut), (cx + rx, y1, cz + rz - cut), tex)
+        v.b((cx - rx + cut, y0, cz - rz), (cx + rx - cut, y1, cz + rz), tex)
+    v.b((48, 22, 17), (52.5, 23.5, 21.5), 'steel_dark')                     # wieżyczka dowódcy
+    v.b((48, 23.5, 21.5), (52.5, 24, 22.5), 'steel_dark')                   # otwarty właz
+    v.b((43, 22, 12), (46.5, 23, 15.5), 'steel_dark')                       # właz ładowniczego
+    v.b((44, 23, 13), (45, 26, 14), 'rust')                                 # uchwyt km (bez km)
+    v.b((42, 15.5, 7.4), (54, 16.1, 8), 'steel_dark')                       # poręcze
+    v.b((42, 15.5, 25), (54, 16.1, 25.6), 'steel_dark')
+    v.b((57, 13, 7.5), (60, 16, 9), 'rust')                                 # skrzynka na wieży
+    # jarzmo i lufa z przedmuchiwaczem
+    v.b((33, 13, 13.5), (37, 18, 19.5), 'olive_chipped')
+    v.b((0.5, 14.6, 15.6), (33, 16.4, 17.4), 'steel_dark')
+    v.b((12, 14, 15), (17, 17, 18), 'steel_dark')
+    v.b((0, 14.3, 15.3), (1.5, 16.7, 17.7), 'rust_heavy')                   # wylot lufy
+    v.b((26, 13.8, 15.2), (28, 17.2, 17.8), 'rust')
+    # osmalenie po trafieniu z boku wieży
+    v.b((46, 12.5, 26), (52, 15, 26.3), 'black')
+    return v
+V['wrak_czolg'] = czolg()
