@@ -129,6 +129,8 @@ CAR_MATS = {
     'rubber': tire,
     'headlight': lambda c: lamp(c, (214, 214, 196), (120, 120, 112)),
     'taillight': lambda c: lamp(c, (176, 40, 30), (88, 26, 22)),
+    'beacon_blue': lambda c: lamp(c, (70, 110, 220), (30, 44, 110)),
+    'cross_red': lambda c: paint(c, (168, 30, 30), chip=(214, 210, 194), chips=0.2, grime=0.3),
     'cloth': tarp,
     'cord': lambda c: fabric(c, (110, 96, 70)),
     'plank_dark': MATS['plank_dark'],
@@ -430,3 +432,34 @@ def czolg():
     v.b((46, 12.5, 26), (52, 15, 26.3), 'black')
     return v
 V['wrak_czolg'] = czolg()
+
+# ---------------------------------------------------------------- Karetka: Nysa sanitarka, biała z czerwonym pasem i krzyżem
+def karetka():
+    v = Vehicle(46, 19)
+    v.b((0, 3, 1), (46, 9, 18), 'white_enamel')
+    v.b((1, 9, 1), (46, 19, 18), 'white_enamel', up='white_enamel')
+    v.b((0, 9, 1.5), (1, 17, 17.5), 'white_enamel')
+    v.b((-0.2, 11, 2), (0.6, 17, 17), 'glass_broken')                        # szyba przednia
+    v.windows(4, 12, 11, 17, 0.9)                                            # kabina
+    v.b((-0.2, 7, 0.8), (46.2, 8.5, 18.2), 'cross_red')                      # pas
+    for z0, z1 in ((0.6, 0.8), (18.2, 18.4)):                                # krzyże na bokach
+        v.b((24, 10.5, z0), (32, 12.5, z1), 'cross_red')
+        v.b((27, 9, z0), (29, 15, z1), 'cross_red')
+    v.b((20, 19, 6.5), (26, 19.3, 12.5), 'cross_red')                        # krzyż na dachu
+    v.b((22, 19, 4), (24, 19.3, 15), 'cross_red')
+    v.b((5, 19, 6), (9, 20.5, 13), 'beacon_blue', up='glass_broken')         # koguty
+    v.b((-0.4, 5, 2), (0.1, 7, 4.5), 'headlight')
+    v.b((-0.4, 5, 14.5), (0.1, 7, 17), 'headlight')
+    v.b((-0.4, 4.5, 6), (0.1, 6.5, 13), 'chrome')
+    v.b((45.9, 4.5, 2), (46.3, 17, 9.4), 'steel_light')                      # drzwi tylne
+    v.b((45.9, 4.5, 9.6), (46.3, 17, 17), 'steel_light')
+    v.b((46.1, 5, 1.5), (46.5, 7, 3.5), 'taillight')
+    v.b((46.1, 5, 15.5), (46.5, 7, 17.5), 'taillight')
+    v.b((10, 3.5, 0.8), (10.4, 17, 1), 'black')                              # szczelina drzwi
+    v.b((30, 19, 2), (44, 19.6, 6), 'rust')
+    v.wheel(8, 0, 2.5, 3)
+    v.wheel(8, 16.5, 19, 3)
+    v.wheel(38, 0, 2.5, 3)
+    v.wheel(38, 16.5, 19, 3)
+    return v
+V['wrak_karetka'] = karetka()
