@@ -131,6 +131,9 @@ CAR_MATS = {
     'taillight': lambda c: lamp(c, (176, 40, 30), (88, 26, 22)),
     'beacon_blue': lambda c: lamp(c, (70, 110, 220), (30, 44, 110)),
     'cross_red': lambda c: paint(c, (168, 30, 30), chip=(214, 210, 194), chips=0.2, grime=0.3),
+    'wagon_brown': lambda c: car_paint(c, (104, 50, 38), worn=0.45, grime=0.55, rust=0.5),
+    'wagon_green': lambda c: car_paint(c, (54, 88, 64), worn=0.4, grime=0.5, rust=0.4),
+    'wagon_cream': lambda c: paint(c, (196, 180, 120), chip=(110, 104, 96), chips=0.25, grime=0.4),
     'cloth': tarp,
     'cord': lambda c: fabric(c, (110, 96, 70)),
     'plank_dark': MATS['plank_dark'],
@@ -463,3 +466,60 @@ def karetka():
     v.wheel(38, 16.5, 19, 3)
     return v
 V['wrak_karetka'] = karetka()
+
+# ---------------------------------------------------------------- Wagony do zajezdni: towarowy kryty i osobowy (skrócony)
+def wagon_towarowy():
+    v = Vehicle(100, 29)
+    v.b((2, 6, 2), (98, 9, 27), 'black')                                     # ostoja
+    v.b((4, 9, 0.5), (96, 34, 28.5), 'wagon_brown', down='steel_dark')       # pudło
+    v.b((4, 34, 1.5), (96, 36, 27.5), 'steel_light', up='steel')               # dach łukowy
+    v.b((5, 36, 5), (95, 37, 24), 'steel_light', up='steel')
+    for z0, z1 in ((0.2, 0.5), (28.5, 28.8)):
+        v.b((38, 10, z0), (62, 32, z1), 'steel')                              # drzwi przesuwne
+        v.b((37.5, 32, z0), (62.5, 33, z1), 'steel_dark')                     # prowadnica
+        for x in range(8, 95, 10):
+            if not 36 < x < 64:
+                v.b((x, 9, z0), (x + 0.6, 34, z1), 'wagon_brown')             # słupki
+        v.b((10, 26, z0), (14, 30, z1), 'steel_dark')                         # okienka wentylacyjne
+        v.b((86, 26, z0), (90, 30, z1), 'steel_dark')
+    v.b((48, 12, 0.1), (55, 14, 0.2), 'wagon_cream')                          # tabliczka
+    v.b((20, 36.5, 9), (45, 37.6, 18), 'rust_heavy')                          # rdza na dachu
+    for x0, x1 in ((-2, 2), (98, 102)):
+        for z in (4, 21):
+            v.b((x0, 11, z), (x1, 15, z + 4), 'chrome')                       # zderzaki
+    for x in (25, 75):
+        v.wheel(x, 6, 8.5, 5, rim='steel_dark')
+        v.wheel(x, 20.5, 23, 5, rim='steel_dark')
+        v.b((x - 3, 4, 4), (x + 3, 7, 25), 'steel_dark')                       # maźnice i resory
+    return v
+V['wrak_wagon_towarowy'] = wagon_towarowy()
+
+
+def wagon_osobowy():
+    v = Vehicle(140, 29)
+    v.b((4, 7, 2), (136, 10, 27), 'black')                                    # ostoja
+    v.b((2, 10, 0.5), (138, 36, 28.5), 'wagon_green', down='steel_dark')      # pudło
+    v.b((2, 36, 1.5), (138, 38, 27.5), 'steel_light', up='steel')               # dach
+    v.b((3, 38, 5), (137, 39.5, 24), 'steel_light', up='steel')
+    v.b((1.8, 16, 0.3), (138.2, 17, 28.7), 'wagon_cream')                     # pas
+    for x in range(16, 124, 11):
+        broken = x in (38, 82, 104)
+        v.windows(x, x + 8, 21, 31, 0.5, glass='glass_broken' if broken else 'glass')
+    for x0 in (4, 130):
+        v.b((x0, 11, 0.2), (x0 + 6, 33, 0.5), 'steel_dark')                    # drzwi
+        v.b((x0, 11, 28.5), (x0 + 6, 33, 28.8), 'steel_dark')
+        v.b((x0 + 1, 24, 0.1), (x0 + 5, 31, 0.2), 'glass')
+    v.b((1.7, 20, 4), (2, 31, 25), 'steel_dark')                              # przejścia czołowe
+    v.b((138, 20, 4), (138.3, 31, 25), 'steel_dark')
+    v.b((60, 12, 0.1), (78, 15, 0.2), 'wagon_cream')                          # napis klasy
+    for x0, x1 in ((-2, 2), (138, 142)):
+        for z in (4, 21):
+            v.b((x0, 12, z), (x1, 16, z + 4), 'chrome')
+    for c in (22, 118):                                                       # wózki dwuosiowe
+        v.b((c - 12, 4, 4), (c + 12, 8, 25), 'steel_dark')
+        for x in (c - 7, c + 7):
+            v.wheel(x, 6, 8.5, 4.5, rim='steel_dark')
+            v.wheel(x, 20.5, 23, 4.5, rim='steel_dark')
+    v.b((50, 38.5, 8), (90, 39.8, 20), 'rust_heavy')
+    return v
+V['wrak_wagon_osobowy'] = wagon_osobowy()

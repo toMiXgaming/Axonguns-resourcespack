@@ -362,12 +362,15 @@ Każdy wrak ma własną teksturę `axon:item/<wrak>` (ok. 48 pikseli na metr, `s
 | `wrak_wsk` | 1.0 | 0,50 | leży na boku, ok. 1 × 2 |
 | `wrak_czolg` | 3.13 | 1,56 | 3,3 × 9 (z lufą; kadłub 6,2 m, wys. 2,6 m) |
 | `wrak_karetka` | 1.6 | 0,80 | 1,9 × 4,6 (Nysa sanitarka) |
+| `wrak_wagon_towarowy` | 3.478 | 1,74 | 2,9 × 10 (kryty, dwuosiowy) |
+| `wrak_wagon_osobowy` | 4.87 | 2,44 | 2,9 × 14 (skrócony, na dwóch wózkach) |
 
 ![Warsztaty i stanowiska](podglady/axoncore-warsztaty.png)
 ![Stanowiska i pojemniki](podglady/axoncore-stanowiska-pojemniki.png)
 ![Wraki](podglady/axoncore-wraki.png)
 ![Wrak czołgu](podglady/wrak-czolg.png)
 ![Wrak karetki](podglady/wrak-karetka.png)
+![Wagony](podglady/wagony.png)
 ![Bloki vanilla](podglady/axoncore-bloki.png)
 ![Narzędzia](podglady/axoncore-narzedzia.png)
 ![Narzędzia stalowe](podglady/narzedzia-stalowe.png)
