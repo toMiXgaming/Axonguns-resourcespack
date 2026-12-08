@@ -909,6 +909,7 @@ bool axonFullVertex() {
 }
 
 #moj_import <minecraft:axon_gs_ui.glsl>
+#moj_import <minecraft:axon_ui2.glsl>
 
 // Błysk flashbanga (AxonGuns): znak czcionki axon:blysk rozciągnięty na cały ekran.
 // Plugin pokazuje go jako tytuł, więc Color.a to zanikanie tytułu (1 = pełny błysk, 0 = koniec),
@@ -978,6 +979,10 @@ void main() {
         if (axonHud != 0 && axonMapOpen(GameTime)) {
             gl_Position = vec4(-10.0, -10.0, -10.0, 1.0);   // panel tablicy chowa się przy pełnej mapie AxonMap
         }
+        return;
+    }
+    if (axonUi2Vertex()) {
+        vertexDistance = 0.0;
         return;
     }
     if (axonGsUiVertex()) {
