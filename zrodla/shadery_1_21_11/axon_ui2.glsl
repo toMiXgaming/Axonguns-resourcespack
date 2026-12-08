@@ -45,8 +45,7 @@ bool axonUi2Vertex() {
         return true;
     }
     float lvl = axonUiLayer(az);
-    float show = 1.0 - clamp((az - lvl) / AXON_UI_ANIM, 0.0, 1.0);
-    show = show * show * (3.0 - 2.0 * show);
+    float prog = clamp((az - lvl) / AXON_UI_ANIM, 0.0, 1.0);
     ivec3 c = ivec3(floor(Color.rgb * 255.0 + 0.5));
     int kind = c.b & 31;
     int state = (c.b >> 5) & 3;
@@ -54,8 +53,20 @@ bool axonUi2Vertex() {
     int tr = int(tx.r * 255.0 + 0.5);
     int tg = int(tx.g * 255.0 + 0.5);
     vec2 size = kind == AXON_UI2_ICON ? vec2(22.0) : vec2(float(tr + 1), float(tg + 1)) * 4.0;
-    if (kind != 0 && kind != 16) {
-        org.y += 6.0 * (1.0 - show);
+    // Animacje:
+    //  - przełącznik w warstwie 200 (osobna encja): odsunięcie to położenie gałki (0 = wył., 1 = wł.);
+    //  - rama okna (tło, panele, szyna, zamknij, linie, klawisze) stoi w miejscu;
+    //  - treść wjeżdża kaskadą od góry: każde pudełko rusza z opóźnieniem zależnym od y.
+    float knob = state == 1 ? 1.0 : 0.0;
+    float show = 1.0;
+    if (kind == 6 && lvl > 150.0 && lvl < 350.0) {
+        knob = prog;
+        knob = knob * knob * (3.0 - 2.0 * knob);
+    } else if (!(kind == 0 || kind == 1 || kind == 3 || kind == 8 || kind == 9 || kind == 10 || kind == 16 || org.x < 130.0)) {
+        float delay = 0.45 * clamp((org.y - 50.0) / 300.0, 0.0, 1.0);
+        show = clamp((1.0 - prog - delay) / 0.55, 0.0, 1.0);
+        show = show * show * (3.0 - 2.0 * show);
+        org.y += 8.0 * (1.0 - show);
     }
     axonCursor = axonCursorAt(AXON_ITEMS_CURSOR_RANGE);
     // margines na poświatę i cień poza pudełkiem
@@ -66,7 +77,7 @@ bool axonUi2Vertex() {
     axonHudLocal = local;
     axonHudBox = vec4(size, float(kind), float(state));
     axonHudExtra = vec4(org, 0.0, show);
-    axonHudAcc2 = vec4(float(tr), float(tg), 0.0, 0.0);
+    axonHudAcc2 = vec4(float(tr), float(tg), knob, 0.0);
     vertexColor = vec4(1.0);
     texCoord0 = UV0;
     return true;

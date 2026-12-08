@@ -113,7 +113,8 @@ vec4 axonUi2BoxColor() {
         vec3 dc = state == 0 ? AXON_UI2_GREEN : state == 1 ? AXON_UI2_AMBER : state == 2 ? AXON_UI2_RED : vec3(0.42);
         float d = length(p - size * 0.5) - min(size.x, size.y) * 0.5 + 0.5;
         vec4 o = vec4(dc, 1.0 - smoothstep(-aa, aa, d));
-        vec4 glow = vec4(dc, 0.35 * (1.0 - smoothstep(0.0, 4.0, d)));
+        float pulse = state == 0 || state == 1 ? 0.5 + 0.5 * sin(t * 3.5) : 0.0;
+        vec4 glow = vec4(dc, (0.25 + 0.25 * pulse) * (1.0 - smoothstep(0.0, 4.0 + 2.0 * pulse, d)));
         return axonUiOver(o, glow);
     }
 
@@ -170,6 +171,13 @@ vec4 axonUi2BoxColor() {
             under = vec4(hl, 0.16 * (1.0 - smoothstep(0.0, 7.0, d)));
             float bar = step(0.0, p.x) * step(p.x, 2.0) * step(0.0, p.y) * step(p.y, size.y);
             col = mix(col, hl, bar);
+            if (hov) {
+                // smuga światła przebiega po wierszu co ~1,6 s, ramka lekko pulsuje
+                float sweep = fract(t * 0.62) * (size.x + 120.0) - 60.0;
+                float band = 1.0 - smoothstep(0.0, 34.0, abs(p.x - sweep - (p.y - size.y * 0.5) * 0.6));
+                col = mix(col, hl, 0.07 * band * inside);
+                edge = mix(hl * 0.75, hl, 0.5 + 0.5 * sin(t * 5.0));
+            }
         }
         col = mix(col, edge, rim);
         if (off) alpha = 0.55;
@@ -219,16 +227,21 @@ vec4 axonUi2BoxColor() {
         if (off) alpha *= 0.5;
     } else if (kind == 6) {
         // przełącznik tak/nie: tor z gałką (stan 1 = włączony, zielony, gałka z prawej)
-        col = vec3(0.047, 0.051, 0.055);
+        float k = clamp(axonHudAcc2.z, 0.0, 1.0);
+        bool on = k > 0.5;
+        col = mix(vec3(0.047, 0.051, 0.055), vec3(0.06, 0.08, 0.05), k);
         alpha = inside;
-        vec3 edge = lit ? vec3(0.373, 0.498, 0.267) : vec3(0.227, 0.231, 0.208);
-        if (hov) edge = lit ? AXON_UI2_GREEN : AXON_UI2_AMBER;
+        vec3 edge = mix(vec3(0.227, 0.231, 0.208), vec3(0.373, 0.498, 0.267), k);
+        if (hov) edge = on ? AXON_UI2_GREEN : AXON_UI2_AMBER;
         col = mix(col, edge, rim);
         float kw = size.y - 6.0;
-        float kx = lit ? size.x - 3.0 - kw * 1.3 : 3.0;
+        float kx = mix(3.0, size.x - 3.0 - kw * 1.3, k);
         float kd = axonUi2Box(p - vec2(kx, 3.0), vec2(kw * 1.3, kw));
         float knob = 1.0 - smoothstep(-aa, aa, kd);
-        col = mix(col, lit ? AXON_UI2_GREEN : vec3(0.29, 0.294, 0.27), knob);
+        // ślad za gałką, gdy jedzie
+        float moving = 4.0 * k * (1.0 - k);
+        col = mix(col, AXON_UI2_GREEN, 0.25 * moving * step(p.x, kx) * inside);
+        col = mix(col, mix(vec3(0.29, 0.294, 0.27), AXON_UI2_GREEN, k), knob);
         if (off) alpha *= 0.5;
     } else if (kind == 7) {
         // przycisk: 0 obrys, 1 główny (bursztynowy), 2 wyłączony, 3 niebezpieczny
@@ -239,7 +252,9 @@ vec4 axonUi2BoxColor() {
             col = mix(vec3(0.89, 0.753, 0.416), vec3(0.788, 0.635, 0.29), v);
             if (hov) {
                 col += vec3(0.07);
-                under = vec4(AXON_UI2_AMBER, 0.3 * (1.0 - smoothstep(0.0, 8.0, dc)));
+                under = vec4(AXON_UI2_AMBER, (0.24 + 0.1 * sin(t * 5.0)) * (1.0 - smoothstep(0.0, 8.0, dc)));
+                float sweep = fract(t * 0.62) * (size.x + 80.0) - 40.0;
+                col += vec3(0.12) * (1.0 - smoothstep(0.0, 10.0, abs(p.x - sweep - (p.y - size.y * 0.5) * 0.8)));
             }
         } else {
             col = state == 2 ? vec3(0.067, 0.071, 0.078) : vec3(0.086, 0.09, 0.102);
@@ -247,7 +262,7 @@ vec4 axonUi2BoxColor() {
             if (hov) {
                 edge = state == 3 ? AXON_UI2_RED : AXON_UI2_AMBER;
                 col = mix(col, edge, 0.12);
-                under = vec4(edge, 0.22 * (1.0 - smoothstep(0.0, 7.0, dc)));
+                under = vec4(edge, (0.17 + 0.07 * sin(t * 5.0)) * (1.0 - smoothstep(0.0, 7.0, dc)));
             }
             col = mix(col, edge, rim);
         }
