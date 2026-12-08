@@ -1,5 +1,5 @@
 // Okna UI v2 (AxonItems, pl.axonitems.gui.ui.Ui2): grafitowy motyw z bursztynowym akcentem, pełne tło.
-// Encje jak w axonUiVertex (UiDisplays), ale alfa tekstu 250 i czcionka axon:ui2.
+// Encje jak w axonUiVertex (UiDisplays), ale alfa tekstu 250..242 (250 - motyw) i czcionka axon:ui2.
 // Jeden znak = jedno pudełko o dowolnym rozmiarze (co 4 px):
 //   kolor znaku: R = x / 2 (młodsze 8 bitów), G = y / 2, B = rodzaj 5 bitów | stan 2 bity << 5 | najstarszy bit x / 2 << 7
 //   glif czcionki axon:ui2 to 1 × 1 px, a jego teksel niesie rozmiar:
@@ -28,9 +28,11 @@ bool axonUi2Vertex() {
         return false;
     }
     float a = floor(Color.a * 255.0 + 0.5);
-    if (abs(a - AXON_UI2_ALPHA) > 0.5) {
+    // alfa 250 = motyw 0, 249 = motyw 1 … 242 = motyw 8 (Ui2Themes w AxonItems)
+    if (a < AXON_UI2_ALPHA - 8.5 || a > AXON_UI2_ALPHA + 0.5) {
         return false;
     }
+    float theme = AXON_UI2_ALPHA - a;
     vec4 view = vec4(-Position.x, Position.y, -Position.z, 1.0);
     float az = abs(view.z);
     if (az > AXON_UI_FAR) {
@@ -77,7 +79,7 @@ bool axonUi2Vertex() {
     axonHud = 24;
     axonHudLocal = local;
     axonHudBox = vec4(size, float(kind), float(state));
-    axonHudExtra = vec4(org, 0.0, show);
+    axonHudExtra = vec4(org, theme, show);
     axonHudAcc2 = vec4(float(tr), float(tg), knob, 0.0);
     vertexColor = vec4(1.0);
     texCoord0 = UV0;

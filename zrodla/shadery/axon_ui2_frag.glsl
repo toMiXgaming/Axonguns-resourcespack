@@ -1,13 +1,58 @@
 // Okna UI v2, fragment (axonHud == 24, dane z axonUi2Vertex w axon_ui2.glsl).
 // Motyw: grafit, bursztynowy akcent, zieleń = gotowe / włączone, czerwień = brak / niebezpieczne.
 // Podświetlenie pod kursorem liczy shader w każdej klatce, serwer go nie wysyła.
-const vec3 AXON_UI2_BG = vec3(16.0, 17.0, 19.0) / 255.0;
-const vec3 AXON_UI2_AMBER = vec3(217.0, 179.0, 90.0) / 255.0;
-const vec3 AXON_UI2_AMBER_DIM = vec3(107.0, 90.0, 48.0) / 255.0;
+// Motywy (0 = grafit z bursztynem): akcent i tło; reszta kolorów ramek wynika z nich.
+// Kolejność musi się zgadzać z pl.axonitems.gui.ui.Ui2Themes.
+const vec3 AXON_UI2_THEME_ACCENT[9] = vec3[](
+    vec3(217.0, 179.0, 90.0) / 255.0,
+    vec3(122.0, 166.0, 214.0) / 255.0,
+    vec3(110.0, 196.0, 160.0) / 255.0,
+    vec3(232.0, 104.0, 124.0) / 255.0,
+    vec3(176.0, 136.0, 236.0) / 255.0,
+    vec3(72.0, 188.0, 226.0) / 255.0,
+    vec3(255.0, 204.0, 77.0) / 255.0,
+    vec3(255.0, 92.0, 214.0) / 255.0,
+    vec3(186.0, 232.0, 255.0) / 255.0
+);
+const vec3 AXON_UI2_THEME_BG[9] = vec3[](
+    vec3(16.0, 17.0, 19.0) / 255.0,
+    vec3(14.0, 16.0, 20.0) / 255.0,
+    vec3(13.0, 18.0, 16.0) / 255.0,
+    vec3(21.0, 14.0, 16.0) / 255.0,
+    vec3(17.0, 14.0, 22.0) / 255.0,
+    vec3(11.0, 17.0, 22.0) / 255.0,
+    vec3(22.0, 18.0, 10.0) / 255.0,
+    vec3(16.0, 10.0, 22.0) / 255.0,
+    vec3(12.0, 18.0, 24.0) / 255.0
+);
+vec3 AXON_UI2_BG = vec3(16.0, 17.0, 19.0) / 255.0;
+vec3 AXON_UI2_AMBER = vec3(217.0, 179.0, 90.0) / 255.0;
+vec3 AXON_UI2_AMBER_DIM = vec3(107.0, 90.0, 48.0) / 255.0;
 const vec3 AXON_UI2_GREEN = vec3(147.0, 197.0, 107.0) / 255.0;
 const vec3 AXON_UI2_RED = vec3(224.0, 97.0, 79.0) / 255.0;
-const vec3 AXON_UI2_EDGE = vec3(47.0, 48.0, 43.0) / 255.0;
-const vec3 AXON_UI2_EDGE2 = vec3(69.0, 70.0, 62.0) / 255.0;
+vec3 AXON_UI2_EDGE = vec3(47.0, 48.0, 43.0) / 255.0;
+vec3 AXON_UI2_EDGE2 = vec3(69.0, 70.0, 62.0) / 255.0;
+// złoty gradient zapalonych przycisków i przełączników, w motywach z akcentu
+vec3 AXON_UI2_LIT_HI = vec3(0.89, 0.753, 0.416);
+vec3 AXON_UI2_LIT_LO = vec3(0.788, 0.635, 0.29);
+// przesunięcie ciemnych powierzchni (panele, wiersze) w stronę tła motywu
+vec3 AXON_UI2_TINT = vec3(0.0);
+int axonUi2ThemeId = 0;
+
+void axonUi2Theme(int t) {
+    axonUi2ThemeId = t;
+    if (t <= 0 || t > 8) return;
+    vec3 acc = AXON_UI2_THEME_ACCENT[t];
+    vec3 bg = AXON_UI2_THEME_BG[t];
+    AXON_UI2_AMBER = acc;
+    AXON_UI2_AMBER_DIM = acc * 0.49;
+    AXON_UI2_BG = bg;
+    AXON_UI2_EDGE = bg * 2.6 + acc * 0.06;
+    AXON_UI2_EDGE2 = bg * 3.8 + acc * 0.08;
+    AXON_UI2_LIT_HI = min(acc * 1.05 + 0.02, vec3(1.0));
+    AXON_UI2_LIT_LO = acc * 0.86;
+    AXON_UI2_TINT = (bg - AXON_UI2_THEME_BG[0]) * 1.4;
+}
 const vec3 AXON_UI2_TEXT = vec3(201.0, 199.0, 192.0) / 255.0;
 
 // prostokąt ze ściętymi rogami (lewy górny i prawy dolny), odległość ze znakiem
@@ -89,7 +134,20 @@ const vec3 AXON_UI2_PIXEL[44] = vec3[](
     vec3(110.0, 40.0, 40.0) / 255.0
 );
 
+vec4 axonUi2BoxColorBase();
+
 vec4 axonUi2BoxColor() {
+    axonUi2Theme(int(axonHudExtra.z + 0.5));
+    vec4 c = axonUi2BoxColorBase();
+    if (axonUi2ThemeId > 0) {
+        // tylko ciemne powierzchnie: akcenty, zieleń i czerwień zostają czyste
+        float lum = dot(c.rgb, vec3(0.299, 0.587, 0.114));
+        c.rgb = max(c.rgb + AXON_UI2_TINT * (1.0 - smoothstep(0.08, 0.22, lum)), vec3(0.0));
+    }
+    return c;
+}
+
+vec4 axonUi2BoxColorBase() {
     vec2 size = axonHudBox.xy;
     int kind = int(axonHudBox.z + 0.5);
     int state = int(axonHudBox.w + 0.5);
@@ -127,6 +185,11 @@ vec4 axonUi2BoxColor() {
         lc = max(lc, step(0.0, br.x) * step(0.0, br.y) * step(min(br.x, br.y), 1.0) * step(max(br.x, br.y), 13.0));
         col = mix(col, AXON_UI2_AMBER, 0.6 * lc);
         col += (axonHash(dot(floor(q * 2.0), vec2(1.0, 1291.0))) - 0.5) * 0.008;
+        if (axonUi2ThemeId >= 6) {
+            // motywy Elity: wolny, ukośny połysk w kolorze akcentu przesuwa się po tle
+            float band = fract((q.x * 0.6 + q.y) / 900.0 - t * 0.02);
+            col += AXON_UI2_AMBER * 0.05 * smoothstep(0.0, 0.08, band) * (1.0 - smoothstep(0.08, 0.2, band));
+        }
         return vec4(col, 1.0);
     }
 
@@ -271,7 +334,7 @@ vec4 axonUi2BoxColor() {
         // komórka przełącznika z wartościami: wybrana = bursztynowe wypełnienie, najechana = obrys
         col = vec3(0.047, 0.051, 0.055);
         alpha = inside;
-        if (lit) col = mix(vec3(0.89, 0.753, 0.416), vec3(0.788, 0.635, 0.29), v);
+        if (lit) col = mix(AXON_UI2_LIT_HI, AXON_UI2_LIT_LO, v);
         vec3 edge = vec3(0.227, 0.231, 0.208);
         col = mix(col, edge, rim * (lit ? 0.0 : 1.0));
         if (hov) {
@@ -304,7 +367,7 @@ vec4 axonUi2BoxColor() {
         inside = 1.0 - smoothstep(-aa, aa, dc);
         rim = axonUi2Rim(dc, aa);
         if (lit) {
-            col = mix(vec3(0.89, 0.753, 0.416), vec3(0.788, 0.635, 0.29), v);
+            col = mix(AXON_UI2_LIT_HI, AXON_UI2_LIT_LO, v);
             if (hov) {
                 col += vec3(0.07);
                 under = vec4(AXON_UI2_AMBER, (0.24 + 0.1 * sin(t * 5.0)) * (1.0 - smoothstep(0.0, 8.0, dc)));
