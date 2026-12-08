@@ -185,7 +185,8 @@ vec4 axonUi2BoxColor() {
         // karta w szynie: aktywna = bursztynowy gradient od lewej, ramka i pasek; najechana = jaśniejsze tło
         float sep = (1.0 - smoothstep(0.5 - aa, 0.5 + aa, abs(p.y - (size.y - 0.5)))) * step(0.0, p.x) * step(p.x, size.x);
         col = vec3(0.133, 0.137, 0.125);
-        alpha = sep * 0.9;
+        // stan 3: lista bez kresek między wierszami (np. szyna warsztatu)
+        alpha = state == 3 ? 0.0 : sep * 0.9;
         if (hov && !lit) {
             col = vec3(0.16, 0.165, 0.17);
             alpha = max(alpha, 0.6 * inside);
