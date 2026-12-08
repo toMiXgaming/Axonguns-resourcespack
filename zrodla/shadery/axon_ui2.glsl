@@ -5,6 +5,7 @@
 //   glif czcionki axon:ui2 to 1 × 1 px, a jego teksel niesie rozmiar:
 //     R = szerokość / 4 - 1 (0..159), G = wysokość / 4 - 1 (0..95), B = 90, A = 245 (znacznik)
 //   ikona (rodzaj 11) ma zawsze 22 × 22, a R tekselu to numer ikony (0..19, jak style 12..31 okna v1)
+//   rodzaje 21..31 to piksele (np. teren mapy): kolor z palety AXON_UI2_PIXEL[(rodzaj - 21) * 4 + stan]
 // Rodzaje i stany: pl.axonitems.gui.ui.Ui2 (muszą się zgadzać).
 #define AXON_UI2_ALPHA 250.0
 #define AXON_UI2_MARK_A 245.0
@@ -70,7 +71,7 @@ bool axonUi2Vertex() {
     }
     axonCursor = axonCursorAt(AXON_ITEMS_CURSOR_RANGE);
     // margines na poświatę i cień poza pudełkiem
-    float pad = kind == 0 || kind == 16 ? 0.0 : 8.0;
+    float pad = kind == 0 || kind == 16 || kind >= 21 ? 0.0 : 8.0;
     vec2 local = mix(vec2(-pad), size + pad, cv);
     gl_Position = axonUiClip(org + local, axonUi2Z(kind));
     axonHud = 24;
