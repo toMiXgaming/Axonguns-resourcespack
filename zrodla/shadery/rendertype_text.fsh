@@ -1812,6 +1812,7 @@ vec4 axonSharp4(vec2 uv) {
 }
 
 #moj_import <minecraft:axon_gs_ui_frag.glsl>
+#moj_import <minecraft:axon_ui2_frag.glsl>
 
 // Błysk flashbanga na cały ekran (axonHud 23, dane z axonFlashVertex).
 // p = zanikanie tytułu: najpierw czysta biel, potem ciepła poświata, a brzegi ekranu gasną pierwsze.
@@ -1838,7 +1839,11 @@ void main() {
         return;
     }
     if (axonHud >= 20) {
-        fragColor = axonHud == 22 ? axonGsUiBox() : (axonHud == 21 ? axonUiCursor() : axonUiBox());
+        fragColor = axonHud == 24 ? axonUi2BoxColor()
+                : (axonHud == 22 ? axonGsUiBox() : (axonHud == 21 ? axonUiCursor() : axonUiBox()));
+        if (axonHud == 24 && axonHudBox.z > 0.5) {
+            fragColor.a *= axonHudExtra.w;   // okno v2: wjazd pudełek (tło stoi)
+        }
         if (axonHud == 20 && axonHudExtra.w <= 1.0) {
             fragColor.a *= axonHudExtra.w;   // pojawianie się okna i nowej treści
         }

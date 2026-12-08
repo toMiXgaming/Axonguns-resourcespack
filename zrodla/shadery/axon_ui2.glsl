@@ -1,0 +1,73 @@
+// Okna UI v2 (AxonItems, pl.axonitems.gui.ui.Ui2): grafitowy motyw z bursztynowym akcentem, pełne tło.
+// Encje jak w axonUiVertex (UiDisplays), ale alfa tekstu 250 i czcionka axon:ui2.
+// Jeden znak = jedno pudełko o dowolnym rozmiarze (co 4 px):
+//   kolor znaku: R = x / 2 (młodsze 8 bitów), G = y / 2, B = rodzaj 5 bitów | stan 2 bity << 5 | najstarszy bit x / 2 << 7
+//   glif czcionki axon:ui2 to 1 × 1 px, a jego teksel niesie rozmiar:
+//     R = szerokość / 4 - 1 (0..159), G = wysokość / 4 - 1 (0..95), B = 90, A = 245 (znacznik)
+//   ikona (rodzaj 11) ma zawsze 22 × 22, a R tekselu to numer ikony (0..19, jak style 12..31 okna v1)
+// Rodzaje i stany: pl.axonitems.gui.ui.Ui2 (muszą się zgadzać).
+#define AXON_UI2_ALPHA 250.0
+#define AXON_UI2_MARK_A 245.0
+#define AXON_UI2_MARK_B 90.0
+#define AXON_UI2_ICON 11
+
+float axonUi2Z(int kind) {
+    // kolejność w głąb: tło, panele, wiersze i przyciski, ich wnętrze, ikony i ramki zaznaczenia;
+    // napisy okna mają -0,9960, więc zawsze leżą nad pudełkami
+    if (kind == 0) return -0.98900;
+    if (kind == 16) return -0.99450;                        // zaciemnienie pod okienkiem
+    if (kind == 1 || kind == 19) return -0.99050;
+    if (kind == 5 || kind == 6 || kind == 14 || kind == 15 || kind == 20) return -0.99250;
+    if (kind == 11 || kind == 12 || kind == 17) return -0.99300;
+    return -0.99200;
+}
+
+bool axonUi2Vertex() {
+    if (ProjMat[2][3] == 0.0 || !axonMapOpen(GameTime)) {
+        return false;
+    }
+    float a = floor(Color.a * 255.0 + 0.5);
+    if (abs(a - AXON_UI2_ALPHA) > 0.5) {
+        return false;
+    }
+    vec4 view = vec4(-Position.x, Position.y, -Position.z, 1.0);
+    float az = abs(view.z);
+    if (az > AXON_UI_FAR) {
+        return false;
+    }
+    int vc = gl_VertexID % 4;
+    vec2 cv = vec2(vc == 2 || vc == 3 ? 1.0 : 0.0, vc == 1 || vc == 2 ? 1.0 : 0.0);
+    vec2 atlas = vec2(textureSize(Sampler0, 0));
+    vec4 tx = texelFetch(Sampler0, ivec2(floor(UV0 * atlas - cv + 0.5)), 0);
+    if (abs(tx.a * 255.0 - AXON_UI2_MARK_A) > 0.5 || abs(tx.b * 255.0 - AXON_UI2_MARK_B) > 0.5) {
+        // znak spoza czcionki axon:ui2 (np. stara paczka): nie rysujemy go wcale
+        gl_Position = vec4(-10.0, -10.0, -10.0, 1.0);
+        return true;
+    }
+    float lvl = axonUiLayer(az);
+    float show = 1.0 - clamp((az - lvl) / AXON_UI_ANIM, 0.0, 1.0);
+    show = show * show * (3.0 - 2.0 * show);
+    ivec3 c = ivec3(floor(Color.rgb * 255.0 + 0.5));
+    int kind = c.b & 31;
+    int state = (c.b >> 5) & 3;
+    vec2 org = vec2(float(c.r | ((c.b >> 7) << 8)), float(c.g)) * 2.0;
+    int tr = int(tx.r * 255.0 + 0.5);
+    int tg = int(tx.g * 255.0 + 0.5);
+    vec2 size = kind == AXON_UI2_ICON ? vec2(22.0) : vec2(float(tr + 1), float(tg + 1)) * 4.0;
+    if (kind != 0 && kind != 16) {
+        org.y += 6.0 * (1.0 - show);
+    }
+    axonCursor = axonCursorAt(AXON_ITEMS_CURSOR_RANGE);
+    // margines na poświatę i cień poza pudełkiem
+    float pad = kind == 0 || kind == 16 ? 0.0 : 8.0;
+    vec2 local = mix(vec2(-pad), size + pad, cv);
+    gl_Position = axonUiClip(org + local, axonUi2Z(kind));
+    axonHud = 24;
+    axonHudLocal = local;
+    axonHudBox = vec4(size, float(kind), float(state));
+    axonHudExtra = vec4(org, 0.0, show);
+    axonHudAcc2 = vec4(float(tr), float(tg), 0.0, 0.0);
+    vertexColor = vec4(1.0);
+    texCoord0 = UV0;
+    return true;
+}

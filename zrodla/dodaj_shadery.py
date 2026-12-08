@@ -52,6 +52,8 @@ def main():
     overlays = ('axon_shadery/', 'axon_shadery_1_21_0/', 'axon_shadery_1_21_11/')
     import dekoracje_v4
     files.update(dekoracje_v4.files())
+    import ui2_czcionka   # czcionka okien UI v2 (rozmiary pudełek w tekselach, zob. axon_ui2.glsl)
+    files.update(ui2_czcionka.files())
     for zip_name in ZIPS:
         path = os.path.join(ROOT, zip_name)
         if not os.path.exists(path):
