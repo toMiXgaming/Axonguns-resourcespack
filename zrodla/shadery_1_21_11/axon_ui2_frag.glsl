@@ -41,6 +41,54 @@ float axonUi2Brackets(vec2 p, vec2 size, float gap, float len, float aa) {
     return onEdge * inCorner * out_;
 }
 
+// paleta pikseli (rodzaje 21..31 × 4 stany); musi się zgadzać z Ui2.PIXEL_PALETTE w AxonItems
+const vec3 AXON_UI2_PIXEL[44] = vec3[](
+    vec3(34.0, 58.0, 120.0) / 255.0,
+    vec3(52.0, 86.0, 170.0) / 255.0,
+    vec3(74.0, 118.0, 200.0) / 255.0,
+    vec3(150.0, 180.0, 230.0) / 255.0,
+    vec3(70.0, 110.0, 40.0) / 255.0,
+    vec3(98.0, 148.0, 52.0) / 255.0,
+    vec3(124.0, 178.0, 66.0) / 255.0,
+    vec3(150.0, 170.0, 80.0) / 255.0,
+    vec3(40.0, 80.0, 30.0) / 255.0,
+    vec3(56.0, 100.0, 40.0) / 255.0,
+    vec3(80.0, 130.0, 60.0) / 255.0,
+    vec3(70.0, 90.0, 50.0) / 255.0,
+    vec3(200.0, 190.0, 130.0) / 255.0,
+    vec3(225.0, 215.0, 160.0) / 255.0,
+    vec3(180.0, 160.0, 100.0) / 255.0,
+    vec3(180.0, 100.0, 50.0) / 255.0,
+    vec3(90.0, 65.0, 40.0) / 255.0,
+    vec3(120.0, 90.0, 60.0) / 255.0,
+    vec3(150.0, 115.0, 80.0) / 255.0,
+    vec3(160.0, 110.0, 90.0) / 255.0,
+    vec3(70.0, 70.0, 70.0) / 255.0,
+    vec3(110.0, 110.0, 110.0) / 255.0,
+    vec3(145.0, 145.0, 145.0) / 255.0,
+    vec3(130.0, 125.0, 120.0) / 255.0,
+    vec3(240.0, 240.0, 245.0) / 255.0,
+    vec3(200.0, 205.0, 215.0) / 255.0,
+    vec3(225.0, 225.0, 220.0) / 255.0,
+    vec3(25.0, 25.0, 25.0) / 255.0,
+    vec3(55.0, 55.0, 60.0) / 255.0,
+    vec3(80.0, 55.0, 30.0) / 255.0,
+    vec3(130.0, 95.0, 55.0) / 255.0,
+    vec3(175.0, 140.0, 90.0) / 255.0,
+    vec3(170.0, 50.0, 45.0) / 255.0,
+    vec3(210.0, 120.0, 40.0) / 255.0,
+    vec3(220.0, 190.0, 60.0) / 255.0,
+    vec3(130.0, 200.0, 60.0) / 255.0,
+    vec3(60.0, 140.0, 150.0) / 255.0,
+    vec3(100.0, 150.0, 210.0) / 255.0,
+    vec3(50.0, 70.0, 160.0) / 255.0,
+    vec3(120.0, 60.0, 150.0) / 255.0,
+    vec3(190.0, 90.0, 150.0) / 255.0,
+    vec3(100.0, 70.0, 45.0) / 255.0,
+    vec3(230.0, 100.0, 20.0) / 255.0,
+    vec3(110.0, 40.0, 40.0) / 255.0
+);
+
 vec4 axonUi2BoxColor() {
     vec2 size = axonHudBox.xy;
     int kind = int(axonHudBox.z + 0.5);
@@ -52,6 +100,12 @@ vec4 axonUi2BoxColor() {
     float v = clamp(p.y / max(size.y, 1.0), 0.0, 1.0);
     bool hot = cur.x >= 0.0 && cur.y >= 0.0 && cur.x < size.x && cur.y < size.y;
     float inBox = 1.0 - smoothstep(-aa, aa, axonUi2Box(p, size));
+
+    if (kind >= 21) {
+        // piksel obrazka (teren mapy): pełny kolor z palety, bez ramki i poświaty
+        int idx = clamp((kind - 21) * 4 + state, 0, 43);
+        return vec4(AXON_UI2_PIXEL[idx], 1.0);
+    }
 
     if (kind == 0) {
         // tło okna: nieprzezroczysty grafit, delikatna siatka co 20 px, ukośne paski i winieta;
