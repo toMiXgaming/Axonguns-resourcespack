@@ -1574,17 +1574,21 @@ vec4 axonUiBox() {
 // Kursor: strzałka z czarną obwódką i miękkim cieniem; czubek w punkcie kursora (lokalnie 3, 3).
 vec4 axonUiCursor() {
     vec2 p = axonHudLocal - vec2(3.0);
-    float aa = max(fwidth(p.x), 1e-3);
+    float aa = max(fwidth(p.x) * 0.6, 1e-3);
     vec2 a = vec2(0.0), b = vec2(0.0, 13.0), c = vec2(9.5, 9.5);
     float d = axonUiTri(p, a, b, c);
     float tail = axonSegment(p, vec2(3.5, 8.0), vec2(6.5, 14.0)) - 1.6;
     d = min(d, tail);
     float ds = min(axonUiTri(p - vec2(1.0, 1.5), a, b, c), axonSegment(p - vec2(1.0, 1.5), vec2(3.5, 8.0), vec2(6.5, 14.0)) - 1.6);
-    vec4 shadow = vec4(0.0, 0.0, 0.0, 0.35 * (1.0 - smoothstep(-1.0, 2.5, ds)));
+    vec4 shadow = vec4(0.0, 0.0, 0.0, 0.6 * (1.0 - smoothstep(-1.0, 1.6, ds)));
     float fill = 1.0 - smoothstep(-aa, aa, d + 1.0);
     float edge = 1.0 - smoothstep(-aa, aa, d);
     vec4 arrow = vec4(mix(vec3(0.05), vec3(1.0), fill), edge);
-    return axonUiOver(arrow, shadow);
+    vec4 o = axonUiOver(arrow, shadow);
+    // Półprzezroczyste piksele strzałki i tak zapisywały głębię i wycinały dziurę w pudełkach za kursorem
+    // (widać było świat przez okno); więc albo wyraźnie rysujemy, albo wcale.
+    if (o.a < 0.4) o.a = 0.0;
+    return o;
 }
 
 // ── Pełna mapa AxonMap po stronie klienta (opis w rendertype_text.vsh) ───────────────────────────
