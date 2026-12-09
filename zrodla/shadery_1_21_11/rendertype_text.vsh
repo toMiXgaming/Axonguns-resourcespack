@@ -776,6 +776,7 @@ bool axonUiVertex() {
         gl_Position = axonUiClip(px, -0.9960);
         vertexColor = vec4(Color.rgb, show);
         texCoord0 = UV0;
+        axonHud = 25;   // napis okna: fragment próbkuje czcionkę gładko (równa grubość kresek przy każdej skali)
         return true;
     }
     int style = min(c.b & 31, AXON_UI_STYLES - 1);
