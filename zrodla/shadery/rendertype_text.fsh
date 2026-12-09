@@ -1830,7 +1830,44 @@ vec4 axonFlash() {
 }
 
 
+// Napis okna (UiDisplays, alfa 253): glif z atlasu czcionki próbkowany jak axonSharp. Zwykłe próbkowanie
+// najbliższego teksela przy niecałkowitej skali (ok. 2,8 px ekranu na teksel) daje kreski raz 2, raz 3 piksele
+// szerokie, a przy każdym ruchu kamery zmienia się, które litery są cieńsze. Tu każdy teksel ma tę samą
+// szerokość, a przejście do sąsiada trwa jeden piksel ekranu.
+vec4 axonGlyph(vec2 uv) {
+    ivec2 sz = textureSize(Sampler0, 0);
+    vec2 texel = uv * vec2(sz);
+    vec2 perScreen = max(fwidth(texel), vec2(1e-4));
+    vec2 scale = max(1.0 / perScreen, vec2(1.0));
+    vec2 base = floor(texel);
+    vec2 inside = texel - base - 0.5;
+    vec2 range = 0.5 - 0.5 / scale;
+    vec2 f = (inside - clamp(inside, -range, range)) * scale;
+    vec2 p = base + 0.5 + f - 0.5;
+    ivec2 i = ivec2(floor(p));
+    vec2 w = fract(p);
+    ivec2 hi = sz - ivec2(1);
+    vec4 c00 = texelFetch(Sampler0, clamp(i, ivec2(0), hi), 0);
+    vec4 c10 = texelFetch(Sampler0, clamp(i + ivec2(1, 0), ivec2(0), hi), 0);
+    vec4 c01 = texelFetch(Sampler0, clamp(i + ivec2(0, 1), ivec2(0), hi), 0);
+    vec4 c11 = texelFetch(Sampler0, clamp(i + ivec2(1, 1), ivec2(0), hi), 0);
+    c00.rgb *= c00.a;
+    c10.rgb *= c10.a;
+    c01.rgb *= c01.a;
+    c11.rgb *= c11.a;
+    vec4 c = mix(mix(c00, c10, w.x), mix(c01, c11, w.x), w.y);
+    return c.a > 0.0 ? vec4(c.rgb / c.a, c.a) : vec4(0.0);
+}
+
 void main() {
+    if (axonHud == 25) {
+        vec4 glyph = axonGlyph(texCoord0) * vertexColor * ColorModulator;
+        if (glyph.a < 0.004) {
+            discard;
+        }
+        fragColor = glyph;
+        return;
+    }
     if (axonHud == 23) {
         fragColor = axonFlash();
         if (fragColor.a < 0.004) {
