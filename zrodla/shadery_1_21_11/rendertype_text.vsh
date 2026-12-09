@@ -795,7 +795,9 @@ bool axonUiVertex() {
     vec2 cv = vec2(vc == 2 || vc == 3 ? 1.0 : 0.0, vc == 1 || vc == 2 ? 1.0 : 0.0);
     float pad = style == 0 ? 0.0 : (style == 11 ? 2.0 : (style >= 12 ? 7.0 : 10.0));
     if (style == 8) {
-        org = cur - vec2(3.0);
+        // czubek strzałki na pełnym pikselu ekranu: ostre krawędzie zamiast rozmytych na ułamku piksela
+        vec2 k = ScreenSize / vec2(640.0, 384.0);
+        org = floor(cur * k + 0.5) / k - vec2(3.0);
         pad = 0.0;
         anim = 1.0;
         axonHud = 21;
