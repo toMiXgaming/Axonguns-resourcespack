@@ -1580,7 +1580,7 @@ vec4 axonUiCursor() {
     float tail = axonSegment(p, vec2(3.5, 8.0), vec2(6.5, 14.0)) - 1.6;
     d = min(d, tail);
     float ds = min(axonUiTri(p - vec2(1.0, 1.5), a, b, c), axonSegment(p - vec2(1.0, 1.5), vec2(3.5, 8.0), vec2(6.5, 14.0)) - 1.6);
-    vec4 shadow = vec4(0.0, 0.0, 0.0, 0.35 * (1.0 - smoothstep(-0.6, 1.4, ds)));
+    vec4 shadow = vec4(0.0, 0.0, 0.0, 0.35 * (1.0 - smoothstep(-1.0, 2.5, ds)));
     float fill = 1.0 - smoothstep(-aa, aa, d + 1.0);
     float edge = 1.0 - smoothstep(-aa, aa, d);
     vec4 arrow = vec4(mix(vec3(0.05), vec3(1.0), fill), edge);
