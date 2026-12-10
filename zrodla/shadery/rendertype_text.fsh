@@ -385,7 +385,7 @@ float axonRoundBox(vec2 p, vec2 hsize, float r) {
 
 vec3 axonHudAccent(float x) {
     // skiny Elity (alfa 254 w akcencie 2): akcent przelewa się w drugi kolor i przesuwa się po nim błysk
-    if (axonHudAcc2.a > 0.999) {
+    if (axonHudAcc2.a > 0.999 || abs(axonHudAcc2.a - 252.0 / 255.0) < 0.002) {
         return axonHudAcc;
     }
     float t = GameTime * 24000.0 / 20.0;
@@ -393,7 +393,71 @@ vec3 axonHudAccent(float x) {
     return mix(axonHudAcc, axonHudAcc2.rgb, wave * 0.6);
 }
 
+// Skin „karta” (alfa 252 w akcencie 2): styl okien AxonCore. Łupkowy gradient, ścięty prawy górny róg,
+// złote akcenty na rogach, złota poświata w lewym górnym i miętowa w prawym dolnym rogu, cienki obrys.
+bool axonHudKarta() {
+    return abs(axonHudAcc2.a - 252.0 / 255.0) < 0.002;
+}
+
+vec4 axonHudBackgroundKarta() {
+    vec2 size = axonHudBox.xy;
+    vec2 p = axonHudLocal;
+    float aa = max(fwidth(p.x), 1e-3);
+    const float CUT = 7.0;
+    float box = axonRoundBox(p - size * 0.5, size * 0.5, 0.5);
+    float cut = (CUT - (size.x - p.x) - p.y) * 0.70711;
+    float d = max(box, cut);
+    float ds = max(axonRoundBox(p - size * 0.5 - vec2(0.0, 2.0), size * 0.5, 3.0),
+                   (CUT - (size.x - p.x) - (p.y - 2.0)) * 0.70711);
+    vec4 shadow = vec4(0.0, 0.0, 0.0, 0.26 * (1.0 - smoothstep(-1.0, 6.0, ds)));
+    if (axonHudBox.w > 0.5) {
+        float pulse = 0.5 + 0.5 * sin(GameTime * 24000.0 * 0.26);
+        shadow = vec4(1.0, 0.2, 0.15, (0.25 + 0.3 * pulse) * (1.0 - smoothstep(0.0, 7.0, d)));
+    }
+    float inside = 1.0 - smoothstep(-aa, aa, d);
+    if (inside <= 0.0) {
+        return shadow;
+    }
+    float alpha = AXON_HUD_ALPHA[int(clamp(axonHudBox.z, 0.0, 4.0))];
+    float ty = clamp(p.y / max(size.y, 1.0), 0.0, 1.0);
+    vec3 col = mix(axonHudBg * 1.38, axonHudBg, ty);
+    // poświaty: złota z lewego górnego rogu, miętowa z prawego dolnego
+    col += axonHudAcc * 0.16 * exp(-length(p / vec2(max(size.x, 1.0) * 0.55, 40.0)) * 1.6);
+    col += axonHudAcc2.rgb * 0.09 * exp(-length((size - p) / vec2(max(size.x, 1.0) * 0.5, 50.0)) * 1.6);
+    // linia pod nagłówkiem (szara, krótsza po bokach)
+    if (p.y >= 15.0 && p.y < 16.0 && p.x > 5.0 && p.x < size.x - 5.0) {
+        col = mix(col, vec3(0.36, 0.39, 0.47), 0.85);
+    }
+    // obrys 1 px i jaśniejsza kreska u góry
+    float rim = 1.0 - smoothstep(0.0, 1.0, -d);
+    col = mix(col, vec3(0.36, 0.39, 0.47), rim);
+    alpha = mix(alpha, 1.0, rim);
+    // złote akcenty: lewy górny róg (16 px w poziomie, 10 w pionie), ścięty róg, małe narożniki na dole
+    vec3 acc = axonHudAccent(p.x);
+    float gold = 0.0;
+    if (p.y < 1.2 && p.x < 16.0) gold = 1.0;
+    if (p.x < 1.2 && p.y < 10.0) gold = 1.0;
+    if (cut > -1.2 && p.y < CUT + 1.0) gold = 1.0;
+    float dim = 0.0;
+    if (p.y > size.y - 1.2 && (p.x < 6.0 || p.x > size.x - 6.0)) dim = 1.0;
+    if ((p.x < 1.2 || p.x > size.x - 1.2) && p.y > size.y - 6.0) dim = 1.0;
+    col = mix(col, acc, gold);
+    col = mix(col, acc * 0.55, dim * (1.0 - gold));
+    alpha = max(alpha, max(gold, dim));
+    vec4 panel = vec4(col, alpha * inside);
+    if (axonHudBox.w > 0.5) {
+        float pulse = 0.5 + 0.5 * sin(GameTime * 24000.0 * 0.26);
+        panel.rgb = mix(panel.rgb, vec3(1.0, 0.25, 0.22), rim * (0.55 + 0.45 * pulse));
+        panel.a = max(panel.a, rim * inside);
+    }
+    float a = panel.a + shadow.a * (1.0 - panel.a);
+    return vec4((panel.rgb * panel.a + shadow.rgb * shadow.a * (1.0 - panel.a)) / max(a, 1e-4), a);
+}
+
 vec4 axonHudBackground() {
+    if (axonHudKarta()) {
+        return axonHudBackgroundKarta();
+    }
     vec2 size = axonHudBox.xy;
     vec2 p = axonHudLocal;
     float aa = max(fwidth(p.x), 1e-3);

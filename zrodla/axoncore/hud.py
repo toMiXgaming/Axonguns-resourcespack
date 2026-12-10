@@ -31,6 +31,8 @@ SKINY = [
     ('ametyst', '160F22', '2F1B47', 'B072FF', 'E2C8FF', False),
     ('korona', '1A1408', '3E2C0A', 'FFB02E', 'FFF0B8', True),
     ('zorza', '0A1020', '14234A', '3DF5C8', 'B072FF', True),
+    # styl okien AxonCore (/ustawienia, warsztat): shader rysuje go osobno (alfa 252 w akcencie 2)
+    ('karta', '2E3342', '404659', 'F4CA6C', '6EDCBE', 'karta'),
 ]
 SKIN_CHAR = 0xE100
 MARKER = 1024           # wysokość (i szerokość) znacznika w px GUI; advance = MARKER + 1
@@ -102,7 +104,7 @@ def skin_png(skin):
     img.putpixel((0, 0), _rgb(tlo) + (253,))   # znak rozpoznawczy kafla
     img.putpixel((1, 0), _rgb(nag) + (255,))
     img.putpixel((0, 1), _rgb(a1) + (255,))
-    img.putpixel((1, 1), _rgb(a2) + (254 if shine else 255,))
+    img.putpixel((1, 1), _rgb(a2) + (252 if shine == 'karta' else 254 if shine else 255,))
     return img
 
 
