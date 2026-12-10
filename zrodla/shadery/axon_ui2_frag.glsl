@@ -370,7 +370,8 @@ vec4 axonUi2BoxColorBase() {
             }
         }
         col = mix(col, edge, rim);
-        if (off) alpha = 0.55;
+        // wyłączony: przygaszony kolor zamiast przezroczystości (inaczej prześwituje świat)
+        if (off) col = mix(col, AXON_UI2_BG, 0.45);
     } else if (kind == 3) {
         // karta w szynie: aktywna = bursztynowy gradient od lewej, ramka i pasek; najechana = jaśniejsze tło
         float sep = (1.0 - smoothstep(0.5 - aa, 0.5 + aa, abs(p.y - (size.y - 0.5)))) * step(0.0, p.x) * step(p.x, size.x);
@@ -415,7 +416,7 @@ vec4 axonUi2BoxColorBase() {
             col = mix(col, lit ? vec3(1.0, 0.95, 0.78) : AXON_UI2_AMBER, clamp(in2, 0.0, 1.0));
             if (!lit) col = mix(col, AXON_UI2_AMBER, 0.12 * (1.0 - clamp(in2, 0.0, 1.0)));
         }
-        if (off) alpha *= 0.5;
+        if (off) col = mix(col, AXON_UI2_BG, 0.5);
     } else if (kind == 6) {
         // przełącznik tak/nie: tor z gałką (stan 1 = włączony, zielony, gałka z prawej)
         float k = clamp(axonHudAcc2.z, 0.0, 1.0);
@@ -433,7 +434,7 @@ vec4 axonUi2BoxColorBase() {
         float moving = 4.0 * k * (1.0 - k);
         col = mix(col, AXON_UI2_GREEN, 0.25 * moving * step(p.x, kx) * inside);
         col = mix(col, mix(vec3(0.29, 0.294, 0.27), AXON_UI2_GREEN, k), knob);
-        if (off) alpha *= 0.5;
+        if (off) col = mix(col, AXON_UI2_BG, 0.5);
     } else if (kind == 7) {
         // przycisk: 0 obrys, 1 główny (bursztynowy), 2 wyłączony, 3 niebezpieczny
         float dc = axonUi2Clip(p, size, 4.0);
