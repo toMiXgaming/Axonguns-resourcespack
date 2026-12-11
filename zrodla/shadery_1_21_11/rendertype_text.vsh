@@ -916,6 +916,7 @@ bool axonFullVertex() {
 // Błysk flashbanga (AxonGuns): znak czcionki axon:blysk rozciągnięty na cały ekran.
 // Plugin pokazuje go jako tytuł, więc Color.a to zanikanie tytułu (1 = pełny błysk, 0 = koniec),
 // a siłę błysku niosą rogi glifu w atlasie (alfa 240-247 obok alfy 239).
+// Ból z AxonItems (czcionka axon:bol) idzie tą samą drogą, ze znacznikiem 238 zamiast 239.
 bool axonFlashVertex() {
     if (ProjMat[2][3] != 0.0) {
         return false;
@@ -927,8 +928,23 @@ bool axonFlashVertex() {
     int a0 = int(floor(texelFetch(Sampler0, tp, 0).a * 255.0 + 0.5));
     // znacznik jest w każdym rogu glifu: piksel w rogu i jego sąsiad w stronę środka
     int a1 = int(floor(texelFetch(Sampler0, tp + ivec2(vc == 2 || vc == 3 ? -1 : 1, 0), 0).a * 255.0 + 0.5));
-    if (a1 != 239 || a0 < 240 || a0 > 247) {
+    if ((a1 != 239 && a1 != 238) || a0 < 240 || a0 > 247) {
         return false;
+    }
+    if (a1 == 238) {
+        // ból (AxonItems, czcionka axon:bol): ten sam znacznik z 238 obok; cień tytułu (ciemny kolor) pomijamy,
+        // inaczej winieta rysowałaby się dwa razy
+        if (Color.r < 0.5) {
+            gl_Position = vec4(-10.0, -10.0, -10.0, 1.0);
+            return true;
+        }
+        axonHud = 26;
+        axonHudLocal = cv;
+        axonHudExtra = vec4(float(a0 - 240) / 7.0, clamp(Color.a, 0.0, 1.0), 0.0, 0.0);
+        gl_Position = vec4(cv.x * 2.0 - 1.0, 1.0 - cv.y * 2.0, gl_Position.z, 1.0);
+        vertexColor = vec4(1.0);
+        texCoord0 = UV0;
+        return true;
     }
     axonHud = 23;
     axonHudLocal = cv;

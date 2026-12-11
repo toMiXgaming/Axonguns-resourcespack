@@ -1897,6 +1897,21 @@ vec4 axonFlash() {
     return vec4(col, clamp(core + (1.0 - core) * haze, 0.0, 1.0) * edge * flick);
 }
 
+// Ból na cały ekran (axonHud 26, AxonItems PainOverlay): czerwona winieta bijąca jak serce (dwa uderzenia).
+// s = siła bólu 0-1 (szybsze tętno, winieta bliżej środka, mocniejsza czerwień), p = wygaszanie tytułu.
+vec4 axonPain() {
+    float s = clamp(axonHudExtra.x, 0.0, 1.0);
+    float p = clamp(axonHudExtra.y, 0.0, 1.0);
+    vec2 uv = axonHudLocal - 0.5;
+    float d = length(uv * vec2(ScreenSize.x / max(ScreenSize.y, 1.0), 1.0)) / 0.9;
+    float t = GameTime * 1200.0;                              // sekundy
+    float ph = fract(t * (0.8 + 0.7 * s));
+    float beat = exp(-ph * 9.0) + 0.55 * exp(-abs(ph - 0.22) * 14.0);
+    float vig = smoothstep(mix(0.6, 0.3, s), 1.25, d);
+    float a = vig * (0.2 + 0.4 * s) * (0.55 + 0.45 * beat) + 0.035 * s * beat;
+    return vec4(0.62, 0.02, 0.03, clamp(a, 0.0, 0.7) * p);
+}
+
 
 // Napis okna (UiDisplays, alfa 253): glif z atlasu czcionki próbkowany jak axonSharp. Zwykłe próbkowanie
 // najbliższego teksela przy niecałkowitej skali (ok. 2,8 px ekranu na teksel) daje kreski raz 2, raz 3 piksele
@@ -1928,6 +1943,13 @@ vec4 axonGlyph(vec2 uv) {
 }
 
 void main() {
+    if (axonHud == 26) {
+        fragColor = axonPain();
+        if (fragColor.a < 0.004) {
+            discard;
+        }
+        return;
+    }
     if (axonHud == 25) {
         vec4 glyph = axonGlyph(texCoord0) * vertexColor * ColorModulator;
         if (glyph.a < 0.004) {
