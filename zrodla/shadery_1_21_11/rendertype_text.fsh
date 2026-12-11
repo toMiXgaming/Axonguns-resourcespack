@@ -1926,10 +1926,14 @@ vec4 axonGlyph(vec2 uv) {
 void main() {
     if (axonHud == 25) {
         vec4 glyph = axonGlyph(texCoord0) * vertexColor * ColorModulator;
-        if (glyph.a < 0.004) {
+        // Napis okna jest nieprzezroczysty: brzeg litery mieszamy z grafitem paneli zamiast z tym, co jest pod spodem.
+        // Napisy i pudełka mają różne czcionki, więc gra rysuje je w osobnych partiach w nieustalonej kolejności
+        // (np. z Iris/Sodium). Gdy napis idzie pierwszy, półprzezroczysty brzeg litery mieszał się z niebem świata,
+        // a pudełko rysowane potem nie przykrywało go (głębia), więc przez litery prześwitywało ruszające się niebo.
+        if (glyph.a < 0.2) {
             discard;
         }
-        fragColor = glyph;
+        fragColor = vec4(mix(vec3(0.086, 0.09, 0.102), glyph.rgb, clamp((glyph.a - 0.2) / 0.8, 0.0, 1.0)), 1.0);
         return;
     }
     if (axonHud == 23) {
