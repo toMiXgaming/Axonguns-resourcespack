@@ -350,24 +350,17 @@ vec4 axonUi2BoxColorBase() {
 
     if (kind == 2) {
         // wiersz ustawienia: ciemna belka z ramką; najechany / aktywny = bursztynowa ramka, pasek z lewej
-        // i światło pod kursorem; stan 3 = niebezpieczny (czerwony przy najechaniu)
+        // (bez światła pod kursorem); stan 3 = niebezpieczny (czerwony przy najechaniu)
         vec3 hl = state == 3 ? AXON_UI2_RED : AXON_UI2_AMBER;
         col = mix(vec3(0.094, 0.098, 0.106), vec3(0.075, 0.078, 0.086), v);
         alpha = 1.0;
         vec3 edge = vec3(0.165, 0.17, 0.157);
         if (hov || lit) {
-            col = mix(col, hl, 0.07 + (hov ? 0.08 * (1.0 - smoothstep(0.0, 120.0, length(p - cur))) : 0.0));
+            col = mix(col, hl, 0.07);
             edge = hl;
             under = vec4(hl, 0.16 * (1.0 - smoothstep(0.0, 7.0, d)));
             float bar = step(0.0, p.x) * step(p.x, 2.0) * step(0.0, p.y) * step(p.y, size.y);
             col = mix(col, hl, bar);
-            if (hov) {
-                // smuga światła przebiega po wierszu co ~1,6 s, ramka lekko pulsuje
-                float sweep = fract(t * 0.62) * (size.x + 120.0) - 60.0;
-                float band = 1.0 - smoothstep(0.0, 34.0, abs(p.x - sweep - (p.y - size.y * 0.5) * 0.6));
-                col = mix(col, hl, 0.07 * band * inside);
-                edge = mix(hl * 0.75, hl, 0.5 + 0.5 * sin(t * 5.0));
-            }
         }
         col = mix(col, edge, rim);
         // wyłączony: przygaszony kolor zamiast przezroczystości (inaczej prześwituje świat)
@@ -443,10 +436,8 @@ vec4 axonUi2BoxColorBase() {
         if (lit) {
             col = mix(AXON_UI2_LIT_HI, AXON_UI2_LIT_LO, v);
             if (hov) {
+                // najechany: tylko jaśniejszy, bez poświaty i smugi pod kursorem
                 col += vec3(0.07);
-                under = vec4(AXON_UI2_AMBER, (0.24 + 0.1 * sin(t * 5.0)) * (1.0 - smoothstep(0.0, 8.0, dc)));
-                float sweep = fract(t * 0.62) * (size.x + 80.0) - 40.0;
-                col += vec3(0.12) * (1.0 - smoothstep(0.0, 10.0, abs(p.x - sweep - (p.y - size.y * 0.5) * 0.8)));
             } else if (axonUi2ThemeId >= 3) {
                 // VIP i Elita: główny przycisk co kilka sekund błyska smugą i lekko świeci
                 float sweep = fract(t * 0.28) * (size.x * 3.0 + 80.0) - 40.0;
