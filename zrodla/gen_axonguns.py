@@ -352,6 +352,8 @@ def wybuchowe():
     out['assets/axon/font/blysk.json'] = (json.dumps({'providers': [
         {'type': 'bitmap', 'file': 'axon:font/blysk.png', 'ascent': 128, 'height': 256, 'chars': [znaki]}]},
         indent=1) + '\n').encode()
+    import bol_czcionka
+    out.update(bol_czcionka.files())
     return out
 
 

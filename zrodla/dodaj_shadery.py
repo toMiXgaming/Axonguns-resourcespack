@@ -54,6 +54,8 @@ def main():
     files.update(dekoracje_v4.files())
     import ui2_czcionka   # czcionka okien UI v2 (rozmiary pudełek w tekselach, zob. axon_ui2.glsl)
     files.update(ui2_czcionka.files())
+    import bol_czcionka   # czcionka ekranu bólu AxonItems (znaczniki dla axonFlashVertex / axonPain)
+    files.update(bol_czcionka.files())
     for zip_name in ZIPS:
         path = os.path.join(ROOT, zip_name)
         if not os.path.exists(path):
