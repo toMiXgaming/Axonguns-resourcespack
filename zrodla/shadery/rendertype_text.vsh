@@ -1032,6 +1032,15 @@ void main() {
     }
 
     int tile = axonTileIndex();
+    // Mapa bez znacznika kafla przy otwartym oknie: to ramki nakładki wokół głowy gracza z pustym płótnem
+    // (okna v2, np. /ustawienia, rysują wszystko pudełkami, a płótno zostaje przezroczyste). Bez tego
+    // kilkanaście ramek leżących tuż przed okiem przykrywa cały ekran po kilkanaście razy i karta liczy
+    // każdy ich piksel tylko po to, żeby go wyrzucić (8 FPS zamiast ~100). Inne mapy (w ramkach w świecie)
+    // i tak są pod nieprzezroczystym tłem okna, więc chowamy wszystkie.
+    if (tile < 0 && ProjMat[2][3] != 0.0 && axonMapOpen(GameTime) && textureSize(Sampler0, 0) == ivec2(128, 128)) {
+        gl_Position = vec4(-10.0, -10.0, -10.0, 1.0);
+        return;
+    }
     if (tile >= 0) {
         axonMap = 1;
         axonTile = tile;

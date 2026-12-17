@@ -18,6 +18,7 @@ out float cylindricalVertexDistance;
 
 void main() {
     gl_Position = axonWorldProj(ProjMat) * axonWorldView(ModelViewMat, ProjMat) * vec4(Position, 1.0);
+    if (axonHideWorld(ProjMat)) gl_Position = AXON_HIDDEN;   // pod oknem świata nie widać
 
     texProj0 = projection_from_position(gl_Position);
     sphericalVertexDistance = fog_spherical_distance(Position);

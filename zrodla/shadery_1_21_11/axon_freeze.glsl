@@ -35,3 +35,13 @@ mat4 axonWorldProj(mat4 proj) {
     proj[1][1] *= k;
     return proj;
 }
+
+// Okno ma nieprzezroczyste tło na cały ekran (/ustawienia, /mapa, warsztat, akcesoria...), więc świat pod nim
+// i tak jest zasłonięty. Teren, niebo, chmury, cząsteczki itp. zwijamy wtedy do punktu poza ekranem:
+// karta graficzna nie liczy ani jednego ich piksela, zamiast rysować cały świat pod szybą w każdej klatce.
+// Encje (entity.vsh) zostają, bo okna pokazują w nich przedmioty (ItemDisplay).
+const vec4 AXON_HIDDEN = vec4(2.0, 2.0, 2.0, 1.0);
+
+bool axonHideWorld(mat4 proj) {
+    return axonFrozen(proj);
+}
