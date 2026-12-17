@@ -18,6 +18,7 @@ out vec4 vertexColor;
 
 void main() {
     gl_Position = axonWorldProj(ProjMat) * axonWorldView(ModelViewMat, ProjMat) * vec4(Position, 1.0);
+    if (axonHideWorld(ProjMat)) gl_Position = AXON_HIDDEN;   // pod oknem świata nie widać
 
     sphericalVertexDistance = fog_spherical_distance(Position);
     cylindricalVertexDistance = fog_cylindrical_distance(Position);

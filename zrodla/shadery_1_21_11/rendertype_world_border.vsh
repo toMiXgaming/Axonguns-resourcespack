@@ -16,6 +16,7 @@ out vec2 texCoord0;
 void main() {
     vec3 pos = Position + ModelOffset;
     gl_Position = axonWorldProj(ProjMat) * axonWorldView(ModelViewMat, ProjMat) * vec4(pos, 1.0);
+    if (axonHideWorld(ProjMat)) gl_Position = AXON_HIDDEN;   // pod oknem świata nie widać
 
     texCoord0 = (TextureMat * vec4(UV0, 0.0, 1.0)).xy;
 }

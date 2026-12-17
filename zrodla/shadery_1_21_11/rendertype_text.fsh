@@ -1228,6 +1228,9 @@ vec3 axonEmbers(vec2 q, float t, vec3 tint) {
 
 // Zębatka (odległość ze znakiem): n zębów, promień r, obrót o jeden ząb na cykl zegara (2 s), więc bez przeskoku.
 float axonGear(vec2 p, float r, float n, float turn) {
+    // daleko od zębów (poza zasięgiem poświaty) wystarczy odległość od koła: bez atan i cos na większości ekranu
+    float l = length(p);
+    if (l > r * 1.12 + 40.0) return l - r * 1.12;
     float a = atan(p.y, p.x) + turn * 6.2831853 / n;
     float k = smoothstep(-0.25, 0.25, cos(a * n));
     float outer = length(p) - (r + r * 0.12 * k);
@@ -2050,14 +2053,8 @@ void main() {
         // Obie gęstości skalujemy gładko: 384 wiersze mapy na 1080 px ekranu to 2,81 px na piksel,
         // a bez tego część wierszy ma 2 px, część 3 px i litery wychodzą nierówne.
         bool axonClient = axonHud == 9;
-        vec4 axonBase = axonClient ? axonSharp4(texCoord0) : vec4(axonSharp(texCoord0), 1.0);
-        fragColor = axonBase;
-
-        // Sprity i kursor są w pikselach logicznych ekranu 640x384, niezależnie od gęstości siatki.
-        int cols = AXON_COLS * axonDensity;
-        float density = float(axonDensity);
-        vec2 mapPixel = (vec2(float(axonTile % cols), float(axonTile / cols)) * 128.0 + texCoord0 * 128.0) / density;
-        vec2 cursorPixel = axonCursor * vec2(float(AXON_COLS), float(AXON_ROWS)) * 128.0;
+        // Najpierw tani test przezroczystości (1 odczyt), dopiero potem ostre skalowanie (4 odczyty) i sprity.
+        // Okna z pudełkami (np. /ustawienia) mają całe płótno mapy przezroczyste, a jego kafle zakrywają cały ekran.
         // Przezroczyste piksele mapy (kolor 0): widać tło okna narysowane szybą pod płótnem.
         // Wiersze 0 i 127 niosą znaczniki kafla, więc dla nich sprawdzamy sąsiedni wiersz.
         ivec2 axonTp = ivec2(clamp(floor(texCoord0 * 128.0), 0.0, 127.0));
@@ -2067,6 +2064,14 @@ void main() {
             // pod płótnem leży tło okna (szyba z shadera, dalej niż kafle), więc piksel po prostu znika
             discard;
         }
+        vec4 axonBase = axonClient ? axonSharp4(texCoord0) : vec4(axonSharp(texCoord0), 1.0);
+        fragColor = axonBase;
+
+        // Sprity i kursor są w pikselach logicznych ekranu 640x384, niezależnie od gęstości siatki.
+        int cols = AXON_COLS * axonDensity;
+        float density = float(axonDensity);
+        vec2 mapPixel = (vec2(float(axonTile % cols), float(axonTile / cols)) * 128.0 + texCoord0 * 128.0) / density;
+        vec2 cursorPixel = axonCursor * vec2(float(AXON_COLS), float(AXON_ROWS)) * 128.0;
 
         // Sprity: rysowane w pikselach logicznych, z wygładzaniem do rozdzielczości ekranu.
         float spriteAa = max(fwidth(mapPixel.x), 1e-3);
