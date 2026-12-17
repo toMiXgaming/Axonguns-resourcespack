@@ -372,7 +372,18 @@ vec3 axonSharp(vec2 uv) {
 }
 
 // ---------------------------------------------------------------- panel HUD (AxonScoreboard)
-const float AXON_HUD_ALPHA[5] = float[5](0.94, 0.8, 0.62, 0.42, 0.22);
+// Dawna tablica AXON_HUD_ALPHA: odczyt o zmiennym indeksie kompilator AMD potrafi kopiować do pamięci scratch
+// (setki KB na falę dla całego shadera), co dławi wszystkie okna; switch tego nie robi.
+float axonHudAlphaAt(int i) {
+    switch (i) {
+        case 0: return 0.94;
+        case 1: return 0.8;
+        case 2: return 0.62;
+        case 3: return 0.42;
+        case 4: return 0.22;
+        default: return 0.0;
+    }
+}
 
 float axonRoundBox(vec2 p, vec2 hsize, float r) {
     vec2 q = abs(p) - hsize + r;
@@ -414,7 +425,7 @@ vec4 axonHudBackgroundKarta() {
     if (inside <= 0.0) {
         return shadow;
     }
-    float alpha = AXON_HUD_ALPHA[int(clamp(axonHudBox.z, 0.0, 4.0))];
+    float alpha = axonHudAlphaAt(int(clamp(axonHudBox.z, 0.0, 4.0)));
     float ty = clamp(p.y / max(size.y, 1.0), 0.0, 1.0);
     vec3 col = mix(axonHudBg * 1.38, axonHudBg, ty);
     // poświaty: złota z lewego górnego rogu, miętowa z prawego dolnego
@@ -470,7 +481,7 @@ vec4 axonHudBackground() {
     if (inside <= 0.0) {
         return shadow;
     }
-    float alpha = AXON_HUD_ALPHA[int(clamp(axonHudBox.z, 0.0, 4.0))];
+    float alpha = axonHudAlphaAt(int(clamp(axonHudBox.z, 0.0, 4.0)));
     vec3 col;
     if (p.y < 16.0) {
         col = mix(axonHudHead * 1.18, axonHudHead, p.y / 16.0);
@@ -590,7 +601,17 @@ vec4 axonHudBanner() {
     return o;
 }
 
-const float AXON_MINI_RANGE[4] = float[4](32.0, 64.0, 96.0, 128.0);
+// Dawna tablica AXON_MINI_RANGE: odczyt o zmiennym indeksie kompilator AMD potrafi kopiować do pamięci scratch
+// (setki KB na falę dla całego shadera), co dławi wszystkie okna; switch tego nie robi.
+float axonMiniRangeAt(int i) {
+    switch (i) {
+        case 0: return 32.0;
+        case 1: return 64.0;
+        case 2: return 96.0;
+        case 3: return 128.0;
+        default: return 0.0;
+    }
+}
 const float AXON_MINI_PAD_F = 0.07;
 // ── Minimapa AxonMap (opis w rendertype_text.vsh) ───────────────────────────────────────────────
 // Odległość od brzegu mapy (ujemna w środku), w jednostkach połowy boku. Kwadrat ma zaokrąglone rogi.
@@ -623,7 +644,7 @@ vec4 axonMiniTile() {
     if (axonMiniOutside(l, s, 0.0)) {
         return vec4(0.0);
     }
-    float range = AXON_MINI_RANGE[(s >> 4) & 3];
+    float range = axonMiniRangeAt((s >> 4) & 3);
     vec2 f = axonMiniB.zw;
     vec2 r = vec2(-f.y, f.x);
     l *= axonHudBox.xy;
@@ -743,8 +764,21 @@ vec4 axonMiniFrame(bool front) {
     return o;
 }
 
-const vec3 AXON_MINI_PINS[8] = vec3[8](vec3(1.0, 0.58, 0.18), vec3(0.32, 0.86, 1.0), vec3(0.93, 0.91, 0.86),
-        vec3(0.36, 0.9, 0.5), vec3(0.38, 0.58, 1.0), vec3(0.95, 0.27, 0.25), vec3(1.0, 0.84, 0.26), vec3(1.0, 0.80, 0.40));
+// Dawna tablica AXON_MINI_PINS: odczyt o zmiennym indeksie kompilator AMD potrafi kopiować do pamięci scratch
+// (setki KB na falę dla całego shadera), co dławi wszystkie okna; switch tego nie robi.
+vec3 axonMiniPinsAt(int i) {
+    switch (i) {
+        case 0: return vec3(1.0, 0.58, 0.18);
+        case 1: return vec3(0.32, 0.86, 1.0);
+        case 2: return vec3(0.93, 0.91, 0.86);
+        case 3: return vec3(0.36, 0.9, 0.5);
+        case 4: return vec3(0.38, 0.58, 1.0);
+        case 5: return vec3(0.95, 0.27, 0.25);
+        case 6: return vec3(1.0, 0.84, 0.26);
+        case 7: return vec3(1.0, 0.80, 0.40);
+        default: return vec3(0.0);
+    }
+}
 
 // Kształt znacznika (ujemny w środku): działka = zaokrąglony kwadrat, członek działki = kółko,
 // struktura = romb, punkt = pinezka, śmierć = krzyżyk.
@@ -776,7 +810,7 @@ float axonMiniPinShape(vec2 l, int type) {
 
 // Znacznik w układzie l (-1..1 to rozmiar znacznika); grot zamiast znacznika, gdy cel jest poza mapą lub kompasem.
 vec4 axonPinAt(vec2 l, int type, bool far, vec2 dir, float px) {
-    vec3 c = AXON_MINI_PINS[type];
+    vec3 c = axonMiniPinsAt(type);
     if (far) {
         vec2 a = vec2(dot(l, vec2(-dir.y, dir.x)), dot(l, dir)) / 0.7;
         float apx = px / 0.7;
@@ -811,13 +845,139 @@ vec4 axonMiniPin() {
 
 // ── Kompas AxonMap (opis w rendertype_text.vsh) ─────────────────────────────────────────────────
 // Czcionka 5 × 7: 0–9, N, E, S, W, m, k, kropka, stopień. Wiersz = 5 bitów, bit 4 to lewa kolumna.
-const int AXON_FONT[126] = int[126](
-    14, 17, 19, 21, 25, 17, 14,     4, 12, 4, 4, 4, 4, 14,          14, 17, 1, 2, 4, 8, 31,
-    31, 2, 4, 2, 1, 17, 14,         2, 6, 10, 18, 31, 2, 2,         31, 16, 30, 1, 1, 17, 14,
-    6, 8, 16, 30, 17, 17, 14,       31, 1, 2, 4, 8, 8, 8,           14, 17, 17, 14, 17, 17, 14,
-    14, 17, 17, 15, 1, 2, 12,       17, 25, 21, 19, 17, 17, 17,     31, 16, 16, 30, 16, 16, 31,
-    15, 16, 16, 14, 1, 1, 30,       17, 17, 17, 21, 21, 21, 10,     0, 0, 26, 21, 21, 17, 17,
-    16, 16, 18, 20, 24, 20, 18,     0, 0, 0, 0, 0, 12, 12,          12, 18, 18, 12, 0, 0, 0);
+// Dawna tablica AXON_FONT: odczyt z tablicy o zmiennym indeksie kompilator AMD kopiował do pamięci scratch
+// (ok. 160 KB na falę dla całego shadera tekstu), co obniża liczbę fal w locie dla wszystkich okien.
+int axonFontRow(int i) {
+    switch (i) {
+        case 0: return 14;
+        case 1: return 17;
+        case 2: return 19;
+        case 3: return 21;
+        case 4: return 25;
+        case 5: return 17;
+        case 6: return 14;
+        case 7: return 4;
+        case 8: return 12;
+        case 9: return 4;
+        case 10: return 4;
+        case 11: return 4;
+        case 12: return 4;
+        case 13: return 14;
+        case 14: return 14;
+        case 15: return 17;
+        case 16: return 1;
+        case 17: return 2;
+        case 18: return 4;
+        case 19: return 8;
+        case 20: return 31;
+        case 21: return 31;
+        case 22: return 2;
+        case 23: return 4;
+        case 24: return 2;
+        case 25: return 1;
+        case 26: return 17;
+        case 27: return 14;
+        case 28: return 2;
+        case 29: return 6;
+        case 30: return 10;
+        case 31: return 18;
+        case 32: return 31;
+        case 33: return 2;
+        case 34: return 2;
+        case 35: return 31;
+        case 36: return 16;
+        case 37: return 30;
+        case 38: return 1;
+        case 39: return 1;
+        case 40: return 17;
+        case 41: return 14;
+        case 42: return 6;
+        case 43: return 8;
+        case 44: return 16;
+        case 45: return 30;
+        case 46: return 17;
+        case 47: return 17;
+        case 48: return 14;
+        case 49: return 31;
+        case 50: return 1;
+        case 51: return 2;
+        case 52: return 4;
+        case 53: return 8;
+        case 54: return 8;
+        case 55: return 8;
+        case 56: return 14;
+        case 57: return 17;
+        case 58: return 17;
+        case 59: return 14;
+        case 60: return 17;
+        case 61: return 17;
+        case 62: return 14;
+        case 63: return 14;
+        case 64: return 17;
+        case 65: return 17;
+        case 66: return 15;
+        case 67: return 1;
+        case 68: return 2;
+        case 69: return 12;
+        case 70: return 17;
+        case 71: return 25;
+        case 72: return 21;
+        case 73: return 19;
+        case 74: return 17;
+        case 75: return 17;
+        case 76: return 17;
+        case 77: return 31;
+        case 78: return 16;
+        case 79: return 16;
+        case 80: return 30;
+        case 81: return 16;
+        case 82: return 16;
+        case 83: return 31;
+        case 84: return 15;
+        case 85: return 16;
+        case 86: return 16;
+        case 87: return 14;
+        case 88: return 1;
+        case 89: return 1;
+        case 90: return 30;
+        case 91: return 17;
+        case 92: return 17;
+        case 93: return 17;
+        case 94: return 21;
+        case 95: return 21;
+        case 96: return 21;
+        case 97: return 10;
+        case 98: return 0;
+        case 99: return 0;
+        case 100: return 26;
+        case 101: return 21;
+        case 102: return 21;
+        case 103: return 17;
+        case 104: return 17;
+        case 105: return 16;
+        case 106: return 16;
+        case 107: return 18;
+        case 108: return 20;
+        case 109: return 24;
+        case 110: return 20;
+        case 111: return 18;
+        case 112: return 0;
+        case 113: return 0;
+        case 114: return 0;
+        case 115: return 0;
+        case 116: return 0;
+        case 117: return 12;
+        case 118: return 12;
+        case 119: return 12;
+        case 120: return 18;
+        case 121: return 18;
+        case 122: return 12;
+        case 123: return 0;
+        case 124: return 0;
+        case 125: return 0;
+        default: return 0;
+    }
+}
 #define AXON_CH_N 10
 #define AXON_CH_E 11
 #define AXON_CH_S 12
@@ -837,7 +997,7 @@ float axonGlyph(vec2 p, vec2 origin, float gp, int ch) {
             continue;
         }
         ivec2 cell = ivec2(floor(g));
-        acc += float((AXON_FONT[ch * 7 + cell.y] >> (4 - cell.x)) & 1);
+        acc += float((axonFontRow(ch * 7 + cell.y) >> (4 - cell.x)) & 1);
     }
     return acc * 0.25;
 }
@@ -880,8 +1040,29 @@ float axonDistanceText(vec2 p, float cx, float y, float gp, float dist) {
     return axonText(p, cx, y, gp, 3, k / 10, k % 10, AXON_CH_K, 0, 0);
 }
 
-const int AXON_DIRS[16] = int[16](AXON_CH_N, -1, AXON_CH_N, AXON_CH_E, AXON_CH_E, -1, AXON_CH_S, AXON_CH_E,
-        AXON_CH_S, -1, AXON_CH_S, AXON_CH_W, AXON_CH_W, -1, AXON_CH_N, AXON_CH_W);
+// Dawna tablica AXON_DIRS: odczyt z tablicy o zmiennym indeksie kompilator AMD kopiował do pamięci scratch
+// (ok. 160 KB na falę dla całego shadera tekstu), co obniża liczbę fal w locie dla wszystkich okien.
+int axonDirChar(int i) {
+    switch (i) {
+        case 0: return AXON_CH_N;
+        case 1: return -1;
+        case 2: return AXON_CH_N;
+        case 3: return AXON_CH_E;
+        case 4: return AXON_CH_E;
+        case 5: return -1;
+        case 6: return AXON_CH_S;
+        case 7: return AXON_CH_E;
+        case 8: return AXON_CH_S;
+        case 9: return -1;
+        case 10: return AXON_CH_S;
+        case 11: return AXON_CH_W;
+        case 12: return AXON_CH_W;
+        case 13: return -1;
+        case 14: return AXON_CH_N;
+        case 15: return AXON_CH_W;
+        default: return 0;
+    }
+}
 
 vec4 axonCompassBar() {
     vec2 p = axonMiniL;
@@ -921,12 +1102,12 @@ vec4 axonCompassBar() {
         float cov;
         vec3 col;
         if ((dir & 1) == 0) {
-            int ch = AXON_DIRS[dir * 2];
+            int ch = axonDirChar(dir * 2);
             cov = axonText(p, lx, cy - 3.5 * gp, gp, 1, ch, 0, 0, 0, 0);
             col = dir == 0 ? vec3(1.0, 0.33, 0.28) : vec3(1.0);
         } else {
             float g2 = gp * 0.75;
-            cov = axonText(p, lx, cy - 3.5 * g2, g2, 2, AXON_DIRS[dir * 2], AXON_DIRS[dir * 2 + 1], 0, 0, 0);
+            cov = axonText(p, lx, cy - 3.5 * g2, g2, 2, axonDirChar(dir * 2), axonDirChar(dir * 2 + 1), 0, 0, 0);
             col = vec3(0.72, 0.74, 0.78);
         }
         o = axonMiniOver(vec4(col, cov * fade), o);
@@ -951,22 +1132,132 @@ vec4 axonCompassBar() {
 }
 
 // Sprites 8×8 surowców: indeksy palety zapisane po 4 bity na piksel.
-const uint AXON_ORE_ROWS[56] = uint[56](
-    0x00000000u, 0x00064600u, 0x00347430u, 0x06414630u, 0x03644760u, 0x56666630u, 0x05336300u, 0x00005000u,
-    0x00000440u, 0x00465174u, 0x06711176u, 0x46336563u, 0x43633333u, 0x43754334u, 0x44640440u, 0x04400000u,
-    0x00300000u, 0x03730000u, 0x03177000u, 0x03515500u, 0x03555530u, 0x43555534u, 0x44633664u, 0x00466400u,
-    0x00000000u, 0x07333700u, 0x43555530u, 0x43356617u, 0x73335554u, 0x75533330u, 0x47377370u, 0x04400400u,
-    0x00000000u, 0x00000000u, 0x00064000u, 0x00541400u, 0x05364760u, 0x05536450u, 0x00555500u, 0x00000000u,
-    0x00000000u, 0x00067000u, 0x00314700u, 0x05417160u, 0x03377770u, 0x05333460u, 0x00344300u, 0x00055000u,
-    0x00000000u, 0x00037000u, 0x00341600u, 0x05341150u, 0x05341150u, 0x00337700u, 0x00055000u, 0x00000000u);
-const uint AXON_ORE_PALETTE[56] = uint[56](
-    0u, 0x37383au, 0x000000u, 0x1e181fu, 0x2a2a2au, 0x0f0f15u, 0x262025u, 0x323335u,
-    0u, 0xfeefe4u, 0x000000u, 0x90785fu, 0x453d2eu, 0xd3ae94u, 0xa69684u, 0xebc8b0u,
-    0u, 0xf5f5acu, 0x000000u, 0xa68319u, 0x53392fu, 0xe1cf47u, 0x74624bu, 0xdcd386u,
-    0u, 0xfffffdu, 0x000000u, 0xdc9313u, 0x6f4717u, 0xfce767u, 0xfff9b5u, 0xb16311u,
-    0u, 0xd50801u, 0x000000u, 0x630801u, 0x9e0601u, 0x330200u, 0x7d0b01u, 0xb20801u,
-    0u, 0xc6fdf2u, 0x000000u, 0x1e9f9cu, 0x61e0cfu, 0x135d53u, 0x60a0a6u, 0x97d8d5u,
-    0u, 0x78f8a9u, 0x000000u, 0x0ca53cu, 0x41d06du, 0x005300u, 0x9ad4a9u, 0x47a65cu);
+// Dawna tablica AXON_ORE_ROWS: odczyt z tablicy o zmiennym indeksie kompilator AMD kopiował do pamięci scratch
+// (ok. 160 KB na falę dla całego shadera tekstu), co obniża liczbę fal w locie dla wszystkich okien.
+uint axonOreRow(int i) {
+    switch (i) {
+        case 0: return 0x00000000u;
+        case 1: return 0x00064600u;
+        case 2: return 0x00347430u;
+        case 3: return 0x06414630u;
+        case 4: return 0x03644760u;
+        case 5: return 0x56666630u;
+        case 6: return 0x05336300u;
+        case 7: return 0x00005000u;
+        case 8: return 0x00000440u;
+        case 9: return 0x00465174u;
+        case 10: return 0x06711176u;
+        case 11: return 0x46336563u;
+        case 12: return 0x43633333u;
+        case 13: return 0x43754334u;
+        case 14: return 0x44640440u;
+        case 15: return 0x04400000u;
+        case 16: return 0x00300000u;
+        case 17: return 0x03730000u;
+        case 18: return 0x03177000u;
+        case 19: return 0x03515500u;
+        case 20: return 0x03555530u;
+        case 21: return 0x43555534u;
+        case 22: return 0x44633664u;
+        case 23: return 0x00466400u;
+        case 24: return 0x00000000u;
+        case 25: return 0x07333700u;
+        case 26: return 0x43555530u;
+        case 27: return 0x43356617u;
+        case 28: return 0x73335554u;
+        case 29: return 0x75533330u;
+        case 30: return 0x47377370u;
+        case 31: return 0x04400400u;
+        case 32: return 0x00000000u;
+        case 33: return 0x00000000u;
+        case 34: return 0x00064000u;
+        case 35: return 0x00541400u;
+        case 36: return 0x05364760u;
+        case 37: return 0x05536450u;
+        case 38: return 0x00555500u;
+        case 39: return 0x00000000u;
+        case 40: return 0x00000000u;
+        case 41: return 0x00067000u;
+        case 42: return 0x00314700u;
+        case 43: return 0x05417160u;
+        case 44: return 0x03377770u;
+        case 45: return 0x05333460u;
+        case 46: return 0x00344300u;
+        case 47: return 0x00055000u;
+        case 48: return 0x00000000u;
+        case 49: return 0x00037000u;
+        case 50: return 0x00341600u;
+        case 51: return 0x05341150u;
+        case 52: return 0x05341150u;
+        case 53: return 0x00337700u;
+        case 54: return 0x00055000u;
+        case 55: return 0x00000000u;
+        default: return 0u;
+    }
+}
+// Dawna tablica AXON_ORE_PALETTE: odczyt z tablicy o zmiennym indeksie kompilator AMD kopiował do pamięci scratch
+// (ok. 160 KB na falę dla całego shadera tekstu), co obniża liczbę fal w locie dla wszystkich okien.
+uint axonOrePalette(int i) {
+    switch (i) {
+        case 0: return 0u;
+        case 1: return 0x37383au;
+        case 2: return 0x000000u;
+        case 3: return 0x1e181fu;
+        case 4: return 0x2a2a2au;
+        case 5: return 0x0f0f15u;
+        case 6: return 0x262025u;
+        case 7: return 0x323335u;
+        case 8: return 0u;
+        case 9: return 0xfeefe4u;
+        case 10: return 0x000000u;
+        case 11: return 0x90785fu;
+        case 12: return 0x453d2eu;
+        case 13: return 0xd3ae94u;
+        case 14: return 0xa69684u;
+        case 15: return 0xebc8b0u;
+        case 16: return 0u;
+        case 17: return 0xf5f5acu;
+        case 18: return 0x000000u;
+        case 19: return 0xa68319u;
+        case 20: return 0x53392fu;
+        case 21: return 0xe1cf47u;
+        case 22: return 0x74624bu;
+        case 23: return 0xdcd386u;
+        case 24: return 0u;
+        case 25: return 0xfffffdu;
+        case 26: return 0x000000u;
+        case 27: return 0xdc9313u;
+        case 28: return 0x6f4717u;
+        case 29: return 0xfce767u;
+        case 30: return 0xfff9b5u;
+        case 31: return 0xb16311u;
+        case 32: return 0u;
+        case 33: return 0xd50801u;
+        case 34: return 0x000000u;
+        case 35: return 0x630801u;
+        case 36: return 0x9e0601u;
+        case 37: return 0x330200u;
+        case 38: return 0x7d0b01u;
+        case 39: return 0xb20801u;
+        case 40: return 0u;
+        case 41: return 0xc6fdf2u;
+        case 42: return 0x000000u;
+        case 43: return 0x1e9f9cu;
+        case 44: return 0x61e0cfu;
+        case 45: return 0x135d53u;
+        case 46: return 0x60a0a6u;
+        case 47: return 0x97d8d5u;
+        case 48: return 0u;
+        case 49: return 0x78f8a9u;
+        case 50: return 0x000000u;
+        case 51: return 0x0ca53cu;
+        case 52: return 0x41d06du;
+        case 53: return 0x005300u;
+        case 54: return 0x9ad4a9u;
+        case 55: return 0x47a65cu;
+        default: return 0u;
+    }
+}
 
 vec4 axonOreIcon(vec2 p, float radius, int ore, float side) {
     float size = 2.0 * radius;
@@ -982,9 +1273,9 @@ vec4 axonOreIcon(vec2 p, float radius, int ore, float side) {
         float shape = max(-arrow.x, arrow.x + abs(arrow.y) - 4.0);
         return axonMiniOver(vec4(1.0, 0.8, 0.45, 1.0 - smoothstep(-0.5, 0.5, shape)), base);
     }
-    uint index = (AXON_ORE_ROWS[ore * 8 + cell.y] >> (4 * cell.x)) & 15u;
+    uint index = (axonOreRow(ore * 8 + cell.y) >> (4 * cell.x)) & 15u;
     if (index == 0u) return base;
-    uint rgb = AXON_ORE_PALETTE[ore * 8 + int(index)];
+    uint rgb = axonOrePalette(ore * 8 + int(index));
     return vec4(vec3(float((rgb >> 16) & 255u), float((rgb >> 8) & 255u), float(rgb & 255u)) / 255.0, 1.0);
 }
 
@@ -1007,7 +1298,7 @@ vec4 axonCompassMarker() {
         float bg = axonRoundBox(p - vec2(0.0, y0 + 5.5 * gp), vec2(w * 0.5, 5.5 * gp), 2.0 * gp);
         o = axonMiniOver(vec4(0.05, 0.06, 0.08, 0.96 * (1.0 - smoothstep(-0.5, 0.5, bg))), o);
         float tc = axonDistanceText(p, 0.0, y0 + 2.0 * gp, gp, dist);
-        o = axonMiniOver(vec4(mix(vec3(1.0), AXON_MINI_PINS[type], 0.35), tc), o);
+        o = axonMiniOver(vec4(mix(vec3(1.0), axonMiniPinsAt(type), 0.35), tc), o);
     }
     vec2 l = p / max(ih, 1.0);
     o = axonMiniOver(axonPinAt(l, type, abs(side) > 0.5, vec2(side, 0.0), 1.0 / max(ih, 1.0)), o);
@@ -1661,10 +1952,22 @@ vec4 axonUiCursor() {
 // ── Pełna mapa AxonMap po stronie klienta (opis w rendertype_text.vsh) ───────────────────────────
 // Kolory znaczników jak w pluginie (OverlayRenderer, WaypointColor): czerwony, pomarańczowy, żółty, zielony,
 // niebieski, fioletowy, różowy, biały i błękitny (domyślny romb).
-const vec3 AXON_FULL_COLORS[9] = vec3[9](vec3(240.0, 60.0, 60.0) / 255.0, vec3(255.0, 150.0, 0.0) / 255.0,
-        vec3(255.0, 220.0, 40.0) / 255.0, vec3(90.0, 230.0, 90.0) / 255.0, vec3(80.0, 160.0, 255.0) / 255.0,
-        vec3(190.0, 90.0, 240.0) / 255.0, vec3(255.0, 130.0, 200.0) / 255.0, vec3(250.0, 250.0, 250.0) / 255.0,
-        vec3(80.0, 220.0, 255.0) / 255.0);
+// Dawna tablica AXON_FULL_COLORS: odczyt o zmiennym indeksie kompilator AMD potrafi kopiować do pamięci scratch
+// (setki KB na falę dla całego shadera), co dławi wszystkie okna; switch tego nie robi.
+vec3 axonFullColorsAt(int i) {
+    switch (i) {
+        case 0: return vec3(240.0, 60.0, 60.0) / 255.0;
+        case 1: return vec3(255.0, 150.0, 0.0) / 255.0;
+        case 2: return vec3(255.0, 220.0, 40.0) / 255.0;
+        case 3: return vec3(90.0, 230.0, 90.0) / 255.0;
+        case 4: return vec3(80.0, 160.0, 255.0) / 255.0;
+        case 5: return vec3(190.0, 90.0, 240.0) / 255.0;
+        case 6: return vec3(255.0, 130.0, 200.0) / 255.0;
+        case 7: return vec3(250.0, 250.0, 250.0) / 255.0;
+        case 8: return vec3(80.0, 220.0, 255.0) / 255.0;
+        default: return vec3(0.0);
+    }
+}
 const vec3 AXON_FULL_OUTLINE = vec3(14.0, 15.0, 19.0) / 255.0;
 
 // Teren: kafel 128 × 128 bloków; przy oddaleniu cztery próbki na piksel ekranu, żeby nie migotał.
@@ -1757,13 +2060,13 @@ vec4 axonFullPin() {
     int style = int(axonMiniA.y + 0.5);
     vec2 p = axonMiniL;
     float aa = max(fwidth(p.x) * 0.7, 1e-3);
-    vec3 col = AXON_FULL_COLORS[clamp(style, 0, 8)];
+    vec3 col = axonFullColorsAt(clamp(style, 0, 8));
     if (kind == 5) {
         col = vec3(255.0, 222.0, 70.0) / 255.0;
     } else if (kind == 6) {
         col = vec3(255.0, 150.0, 0.0) / 255.0;
     } else if (kind == 7) {
-        col = AXON_FULL_COLORS[0];
+        col = axonFullColorsAt(0);
     }
     vec2 v[10];
     if (axonMiniA.w > 0.5) {
