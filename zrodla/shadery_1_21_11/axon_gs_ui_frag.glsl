@@ -1,6 +1,15 @@
 // Menu akcesoriów AxonGuns, fragment elementów z axon_gs_ui.glsl (axonHud == 22).
-const vec3 AXON_GS_GROUP[4] = vec3[4](vec3(110.0, 220.0, 190.0) / 255.0, vec3(240.0, 160.0, 90.0) / 255.0,
-        vec3(110.0, 160.0, 240.0) / 255.0, vec3(240.0, 200.0, 110.0) / 255.0);
+// Dawna tablica AXON_GS_GROUP: odczyt o zmiennym indeksie kompilator AMD potrafi kopiować do pamięci scratch
+// (setki KB na falę dla całego shadera), co dławi wszystkie okna; switch tego nie robi.
+vec3 axonGsGroupAt(int i) {
+    switch (i) {
+        case 0: return vec3(110.0, 220.0, 190.0) / 255.0;
+        case 1: return vec3(240.0, 160.0, 90.0) / 255.0;
+        case 2: return vec3(110.0, 160.0, 240.0) / 255.0;
+        case 3: return vec3(240.0, 200.0, 110.0) / 255.0;
+        default: return vec3(0.0);
+    }
+}
 
 vec4 axonGsUiOver(vec4 top, vec4 under) {
     float a = top.a + under.a * (1.0 - top.a);
@@ -63,7 +72,7 @@ vec4 axonGsUiBox() {
     if (kind == 0) {
         bool sel = state == 1;
         bool empty = state == 2;
-        vec3 grp = AXON_GS_GROUP[pp];
+        vec3 grp = axonGsGroupAt(pp);
         vec3 fill = mix(vec3(0.115, 0.13, 0.16), vec3(0.07, 0.08, 0.10), v);
         if (sel) fill = mix(fill, acc * 0.35, 0.45);
         if (hot && !sel) fill += vec3(0.035);

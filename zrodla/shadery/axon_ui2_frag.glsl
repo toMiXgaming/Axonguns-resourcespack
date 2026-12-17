@@ -3,40 +3,55 @@
 // Podświetlenie pod kursorem liczy shader w każdej klatce, serwer go nie wysyła.
 // Motywy (0 = grafit z bursztynem): akcent i tło; reszta kolorów ramek wynika z nich.
 // Kolejność musi się zgadzać z pl.axonitems.gui.ui.Ui2Themes.
-const vec3 AXON_UI2_THEME_ACCENT[9] = vec3[](
-    vec3(217.0, 179.0, 90.0) / 255.0,
-    vec3(122.0, 166.0, 214.0) / 255.0,
-    vec3(110.0, 196.0, 160.0) / 255.0,
-    vec3(232.0, 104.0, 124.0) / 255.0,
-    vec3(176.0, 136.0, 236.0) / 255.0,
-    vec3(72.0, 188.0, 226.0) / 255.0,
-    vec3(255.0, 204.0, 77.0) / 255.0,
-    vec3(255.0, 92.0, 214.0) / 255.0,
-    vec3(186.0, 232.0, 255.0) / 255.0
-);
+// Dawna tablica AXON_UI2_THEME_ACCENT: odczyt o zmiennym indeksie kompilator AMD potrafi kopiować do pamięci scratch
+// (setki KB na falę dla całego shadera), co dławi wszystkie okna; switch tego nie robi.
+vec3 axonUi2ThemeAccentAt(int i) {
+    switch (i) {
+        case 0: return vec3(217.0, 179.0, 90.0) / 255.0;
+        case 1: return vec3(122.0, 166.0, 214.0) / 255.0;
+        case 2: return vec3(110.0, 196.0, 160.0) / 255.0;
+        case 3: return vec3(232.0, 104.0, 124.0) / 255.0;
+        case 4: return vec3(176.0, 136.0, 236.0) / 255.0;
+        case 5: return vec3(72.0, 188.0, 226.0) / 255.0;
+        case 6: return vec3(255.0, 204.0, 77.0) / 255.0;
+        case 7: return vec3(255.0, 92.0, 214.0) / 255.0;
+        case 8: return vec3(186.0, 232.0, 255.0) / 255.0;
+        default: return vec3(0.0);
+    }
+}
 // drugi kolor akcentu: motywy VIP i Elity mienią się między akcentem a tym kolorem
-const vec3 AXON_UI2_THEME_ACCENT2[9] = vec3[](
-    vec3(217.0, 179.0, 90.0) / 255.0,
-    vec3(122.0, 166.0, 214.0) / 255.0,
-    vec3(110.0, 196.0, 160.0) / 255.0,
-    vec3(255.0, 168.0, 112.0) / 255.0,
-    vec3(236.0, 120.0, 200.0) / 255.0,
-    vec3(110.0, 232.0, 172.0) / 255.0,
-    vec3(255.0, 132.0, 40.0) / 255.0,
-    vec3(96.0, 200.0, 255.0) / 255.0,
-    vec3(150.0, 160.0, 255.0) / 255.0
-);
-const vec3 AXON_UI2_THEME_BG[9] = vec3[](
-    vec3(16.0, 17.0, 19.0) / 255.0,
-    vec3(14.0, 16.0, 20.0) / 255.0,
-    vec3(13.0, 18.0, 16.0) / 255.0,
-    vec3(21.0, 14.0, 16.0) / 255.0,
-    vec3(17.0, 14.0, 22.0) / 255.0,
-    vec3(11.0, 17.0, 22.0) / 255.0,
-    vec3(22.0, 18.0, 10.0) / 255.0,
-    vec3(16.0, 10.0, 22.0) / 255.0,
-    vec3(12.0, 18.0, 24.0) / 255.0
-);
+// Dawna tablica AXON_UI2_THEME_ACCENT2: odczyt o zmiennym indeksie kompilator AMD potrafi kopiować do pamięci scratch
+// (setki KB na falę dla całego shadera), co dławi wszystkie okna; switch tego nie robi.
+vec3 axonUi2ThemeAccent2At(int i) {
+    switch (i) {
+        case 0: return vec3(217.0, 179.0, 90.0) / 255.0;
+        case 1: return vec3(122.0, 166.0, 214.0) / 255.0;
+        case 2: return vec3(110.0, 196.0, 160.0) / 255.0;
+        case 3: return vec3(255.0, 168.0, 112.0) / 255.0;
+        case 4: return vec3(236.0, 120.0, 200.0) / 255.0;
+        case 5: return vec3(110.0, 232.0, 172.0) / 255.0;
+        case 6: return vec3(255.0, 132.0, 40.0) / 255.0;
+        case 7: return vec3(96.0, 200.0, 255.0) / 255.0;
+        case 8: return vec3(150.0, 160.0, 255.0) / 255.0;
+        default: return vec3(0.0);
+    }
+}
+// Dawna tablica AXON_UI2_THEME_BG: odczyt o zmiennym indeksie kompilator AMD potrafi kopiować do pamięci scratch
+// (setki KB na falę dla całego shadera), co dławi wszystkie okna; switch tego nie robi.
+vec3 axonUi2ThemeBgAt(int i) {
+    switch (i) {
+        case 0: return vec3(16.0, 17.0, 19.0) / 255.0;
+        case 1: return vec3(14.0, 16.0, 20.0) / 255.0;
+        case 2: return vec3(13.0, 18.0, 16.0) / 255.0;
+        case 3: return vec3(21.0, 14.0, 16.0) / 255.0;
+        case 4: return vec3(17.0, 14.0, 22.0) / 255.0;
+        case 5: return vec3(11.0, 17.0, 22.0) / 255.0;
+        case 6: return vec3(22.0, 18.0, 10.0) / 255.0;
+        case 7: return vec3(16.0, 10.0, 22.0) / 255.0;
+        case 8: return vec3(12.0, 18.0, 24.0) / 255.0;
+        default: return vec3(0.0);
+    }
+}
 vec3 AXON_UI2_BG = vec3(16.0, 17.0, 19.0) / 255.0;
 vec3 AXON_UI2_AMBER = vec3(217.0, 179.0, 90.0) / 255.0;
 vec3 AXON_UI2_AMBER_DIM = vec3(107.0, 90.0, 48.0) / 255.0;
@@ -56,8 +71,8 @@ int axonUi2ThemeId = 0;
 void axonUi2Theme(int t) {
     axonUi2ThemeId = t;
     if (t <= 0 || t > 8) return;
-    vec3 acc = AXON_UI2_THEME_ACCENT[t];
-    vec3 bg = AXON_UI2_THEME_BG[t];
+    vec3 acc = axonUi2ThemeAccentAt(t);
+    vec3 bg = axonUi2ThemeBgAt(t);
     AXON_UI2_AMBER = acc;
     AXON_UI2_AMBER_DIM = acc * 0.49;
     AXON_UI2_BG = bg;
@@ -65,9 +80,9 @@ void axonUi2Theme(int t) {
     AXON_UI2_EDGE2 = bg * 3.8 + acc * 0.08;
     AXON_UI2_LIT_HI = min(acc * 1.05 + 0.02, vec3(1.0));
     AXON_UI2_LIT_LO = acc * 0.86;
-    AXON_UI2_TINT = (bg - AXON_UI2_THEME_BG[0]) * 1.4;
+    AXON_UI2_TINT = (bg - axonUi2ThemeBgAt(0)) * 1.4;
     AXON_UI2_ACC_A = acc;
-    AXON_UI2_ACC_B = AXON_UI2_THEME_ACCENT2[t];
+    AXON_UI2_ACC_B = axonUi2ThemeAccent2At(t);
 }
 
 // VIP i Elita: akcent zależy od miejsca na ekranie i czasu (wolna fala między dwoma kolorami)
@@ -130,52 +145,57 @@ float axonUi2Brackets(vec2 p, vec2 size, float gap, float len, float aa) {
 }
 
 // paleta pikseli (rodzaje 21..31 × 4 stany); musi się zgadzać z Ui2.PIXEL_PALETTE w AxonItems
-const vec3 AXON_UI2_PIXEL[44] = vec3[](
-    vec3(34.0, 58.0, 120.0) / 255.0,
-    vec3(52.0, 86.0, 170.0) / 255.0,
-    vec3(74.0, 118.0, 200.0) / 255.0,
-    vec3(150.0, 180.0, 230.0) / 255.0,
-    vec3(70.0, 110.0, 40.0) / 255.0,
-    vec3(98.0, 148.0, 52.0) / 255.0,
-    vec3(124.0, 178.0, 66.0) / 255.0,
-    vec3(150.0, 170.0, 80.0) / 255.0,
-    vec3(40.0, 80.0, 30.0) / 255.0,
-    vec3(56.0, 100.0, 40.0) / 255.0,
-    vec3(80.0, 130.0, 60.0) / 255.0,
-    vec3(70.0, 90.0, 50.0) / 255.0,
-    vec3(200.0, 190.0, 130.0) / 255.0,
-    vec3(225.0, 215.0, 160.0) / 255.0,
-    vec3(180.0, 160.0, 100.0) / 255.0,
-    vec3(180.0, 100.0, 50.0) / 255.0,
-    vec3(90.0, 65.0, 40.0) / 255.0,
-    vec3(120.0, 90.0, 60.0) / 255.0,
-    vec3(150.0, 115.0, 80.0) / 255.0,
-    vec3(160.0, 110.0, 90.0) / 255.0,
-    vec3(70.0, 70.0, 70.0) / 255.0,
-    vec3(110.0, 110.0, 110.0) / 255.0,
-    vec3(145.0, 145.0, 145.0) / 255.0,
-    vec3(130.0, 125.0, 120.0) / 255.0,
-    vec3(240.0, 240.0, 245.0) / 255.0,
-    vec3(200.0, 205.0, 215.0) / 255.0,
-    vec3(225.0, 225.0, 220.0) / 255.0,
-    vec3(25.0, 25.0, 25.0) / 255.0,
-    vec3(55.0, 55.0, 60.0) / 255.0,
-    vec3(80.0, 55.0, 30.0) / 255.0,
-    vec3(130.0, 95.0, 55.0) / 255.0,
-    vec3(175.0, 140.0, 90.0) / 255.0,
-    vec3(170.0, 50.0, 45.0) / 255.0,
-    vec3(210.0, 120.0, 40.0) / 255.0,
-    vec3(220.0, 190.0, 60.0) / 255.0,
-    vec3(130.0, 200.0, 60.0) / 255.0,
-    vec3(60.0, 140.0, 150.0) / 255.0,
-    vec3(100.0, 150.0, 210.0) / 255.0,
-    vec3(50.0, 70.0, 160.0) / 255.0,
-    vec3(120.0, 60.0, 150.0) / 255.0,
-    vec3(190.0, 90.0, 150.0) / 255.0,
-    vec3(100.0, 70.0, 45.0) / 255.0,
-    vec3(230.0, 100.0, 20.0) / 255.0,
-    vec3(110.0, 40.0, 40.0) / 255.0
-);
+// Dawna tablica AXON_UI2_PIXEL: odczyt o zmiennym indeksie kompilator AMD potrafi kopiować do pamięci scratch
+// (setki KB na falę dla całego shadera), co dławi wszystkie okna; switch tego nie robi.
+vec3 axonUi2PixelAt(int i) {
+    switch (i) {
+        case 0: return vec3(34.0, 58.0, 120.0) / 255.0;
+        case 1: return vec3(52.0, 86.0, 170.0) / 255.0;
+        case 2: return vec3(74.0, 118.0, 200.0) / 255.0;
+        case 3: return vec3(150.0, 180.0, 230.0) / 255.0;
+        case 4: return vec3(70.0, 110.0, 40.0) / 255.0;
+        case 5: return vec3(98.0, 148.0, 52.0) / 255.0;
+        case 6: return vec3(124.0, 178.0, 66.0) / 255.0;
+        case 7: return vec3(150.0, 170.0, 80.0) / 255.0;
+        case 8: return vec3(40.0, 80.0, 30.0) / 255.0;
+        case 9: return vec3(56.0, 100.0, 40.0) / 255.0;
+        case 10: return vec3(80.0, 130.0, 60.0) / 255.0;
+        case 11: return vec3(70.0, 90.0, 50.0) / 255.0;
+        case 12: return vec3(200.0, 190.0, 130.0) / 255.0;
+        case 13: return vec3(225.0, 215.0, 160.0) / 255.0;
+        case 14: return vec3(180.0, 160.0, 100.0) / 255.0;
+        case 15: return vec3(180.0, 100.0, 50.0) / 255.0;
+        case 16: return vec3(90.0, 65.0, 40.0) / 255.0;
+        case 17: return vec3(120.0, 90.0, 60.0) / 255.0;
+        case 18: return vec3(150.0, 115.0, 80.0) / 255.0;
+        case 19: return vec3(160.0, 110.0, 90.0) / 255.0;
+        case 20: return vec3(70.0, 70.0, 70.0) / 255.0;
+        case 21: return vec3(110.0, 110.0, 110.0) / 255.0;
+        case 22: return vec3(145.0, 145.0, 145.0) / 255.0;
+        case 23: return vec3(130.0, 125.0, 120.0) / 255.0;
+        case 24: return vec3(240.0, 240.0, 245.0) / 255.0;
+        case 25: return vec3(200.0, 205.0, 215.0) / 255.0;
+        case 26: return vec3(225.0, 225.0, 220.0) / 255.0;
+        case 27: return vec3(25.0, 25.0, 25.0) / 255.0;
+        case 28: return vec3(55.0, 55.0, 60.0) / 255.0;
+        case 29: return vec3(80.0, 55.0, 30.0) / 255.0;
+        case 30: return vec3(130.0, 95.0, 55.0) / 255.0;
+        case 31: return vec3(175.0, 140.0, 90.0) / 255.0;
+        case 32: return vec3(170.0, 50.0, 45.0) / 255.0;
+        case 33: return vec3(210.0, 120.0, 40.0) / 255.0;
+        case 34: return vec3(220.0, 190.0, 60.0) / 255.0;
+        case 35: return vec3(130.0, 200.0, 60.0) / 255.0;
+        case 36: return vec3(60.0, 140.0, 150.0) / 255.0;
+        case 37: return vec3(100.0, 150.0, 210.0) / 255.0;
+        case 38: return vec3(50.0, 70.0, 160.0) / 255.0;
+        case 39: return vec3(120.0, 60.0, 150.0) / 255.0;
+        case 40: return vec3(190.0, 90.0, 150.0) / 255.0;
+        case 41: return vec3(100.0, 70.0, 45.0) / 255.0;
+        case 42: return vec3(230.0, 100.0, 20.0) / 255.0;
+        case 43: return vec3(110.0, 40.0, 40.0) / 255.0;
+        default: return vec3(0.0);
+    }
+}
 
 vec4 axonUi2BoxColorBase();
 
@@ -206,7 +226,7 @@ vec4 axonUi2BoxColorBase() {
     if (kind >= 21) {
         // piksel obrazka (teren mapy): pełny kolor z palety, bez ramki i poświaty
         int idx = clamp((kind - 21) * 4 + state, 0, 43);
-        return vec4(AXON_UI2_PIXEL[idx], 1.0);
+        return vec4(axonUi2PixelAt(idx), 1.0);
     }
 
     if (kind == 0) {
