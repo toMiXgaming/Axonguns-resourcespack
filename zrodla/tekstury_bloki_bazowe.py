@@ -4,7 +4,8 @@
 Rysowane w numpy: kolor bazowy + szum wartości (zawijany, więc tekstura kafelkuje się bez szwów),
 fazowane krawędzie (jasna góra i lewa, ciemny dół i prawa, jak światło w Minecrafcie), cień kontaktowy
 przy elementach, które wystają, i zużycie na krawędziach. Każdy poziom ma wyraźny kolor i kształt:
-P1 drewniany szkielet, P2 kamień ciosany, P3 blacha falista, P4 stal zbrojona, P5 pancerz wojskowy.
+P1 palisada z bali, P2 mur z polnych kamieni, P3 łatana blacha, P4 stalowe płyty w cegłę, P5 pancerz heksagonalny.
+Bloki nie mają własnej ramki: wzory zawijają się na krawędziach, więc ściana wygląda jak jedna powierzchnia.
 """
 import numpy as np
 from PIL import Image
@@ -86,225 +87,217 @@ def to_image(img):
     return Image.fromarray(np.clip(img, 0, 255).astype(np.uint8), 'RGB').convert('RGBA')
 
 
-# ------------------------------------------------------------------ P1 szkielet drewniany
+# ------------------------------------------------------------------ wspólne: Voronoi zawijany
+
+def voronoi(points, yscale=1.0):
+    """Dla każdego piksela: indeks najbliższego punktu, odległości F1 i F2 (z zawijaniem tekstury)."""
+    yy, xx = np.mgrid[0:N, 0:N].astype(float)
+    xx += 0.5
+    yy += 0.5
+    ds = []
+    for px, py in points:
+        dx = np.abs(xx - px)
+        dx = np.minimum(dx, N - dx)
+        dy = np.abs(yy - py)
+        dy = np.minimum(dy, N - dy) * yscale
+        ds.append(np.sqrt(dx * dx + dy * dy))
+    ds = np.stack(ds)
+    order = np.argsort(ds, axis=0)
+    f = np.take_along_axis(ds, order, axis=0)
+    return order[0], f[0], f[1]
+
+
+def cell_bevel(img, idx, edge, light=1.25, dark=0.62):
+    """Faza komórek: piksel przy krawędzi komórki jaśnieje, gdy sąsiad z innej komórki jest u góry/z lewej."""
+    up = np.roll(idx, 1, axis=0) != idx
+    left = np.roll(idx, 1, axis=1) != idx
+    down = np.roll(idx, -1, axis=0) != idx
+    right = np.roll(idx, -1, axis=1) != idx
+    img[(up | left) & ~edge] *= light
+    img[(down | right) & ~edge] *= dark
+
+
+# ------------------------------------------------------------------ P1 palisada z bali
 
 def p1():
-    """Pionowe deski z usłojeniem i sękami w ramie z ciemnych belek, ukośny zastrzał i gwoździe."""
-    rnd = np.random.default_rng(11)
+    """Poziome okorowane bale ułożone jeden na drugim, z walcowym cieniowaniem, słojami i wiązaniem z liny.
+    Bez ramki: bale przechodzą z bloku na blok, więc ściana wygląda jak jedna palisada."""
     img = np.zeros((N, N, 3), float)
-    xs = np.arange(N)
+    rnd = np.random.default_rng(101)
     ys = np.arange(N)
-    plank_cols = [(3, 9), (10, 16), (17, 22), (23, 28)]
-    base = np.array([158, 112, 64], float)
-    for i, (a, b) in enumerate(plank_cols):
-        tone = 0.88 + 0.22 * rnd.random()
-        phase = rnd.random() * 6
-        for x in range(a, b + 1):
-            grain = np.sin(ys * 0.55 + phase + (x - a) * 0.9 + np.sin(ys * 0.21 + i) * 1.6)
-            k = tone * (1 + 0.07 * grain)
-            img[:, x] = base * k[:, None]
-        img[:, a] *= 1.12          # jasna krawędź deski
-        img[:, b] *= 0.7           # szpara
-        # sęk
-        ky = int(rnd.integers(6, 26))
-        kx = (a + b) // 2
-        for dy in range(-2, 3):
+    xs = np.arange(N)
+    base = np.array([150, 104, 58], float)
+    grain_n = vnoise(102, 16)
+    for log in range(4):
+        y0 = log * 8
+        tone = 0.9 + 0.18 * rnd.random()
+        for y in range(y0, y0 + 8):
+            t = (y - y0 + 0.5) / 8                       # 0..1 przez bal
+            cyl = 0.62 + 0.55 * np.sin(np.pi * t) ** 0.7 - 0.18 * t   # światło z góry
+            streak = 1 + 0.09 * np.sin(xs * 0.45 + y * 1.7 + log * 3) + 0.08 * (grain_n[y] - 0.5)
+            img[y] = base * tone * cyl * streak[:, None]
+        img[y0 + 7] *= 0.55                               # szpara między balami
+        img[y0] *= 0.85
+        # sęki
+        for _ in range(int(rnd.integers(1, 3))):
+            kx = int(rnd.integers(0, N))
+            ky = y0 + int(rnd.integers(2, 5))
             for dx in range(-1, 2):
-                d = (dy / 2.2) ** 2 + (dx / 1.3) ** 2
-                if d <= 1:
-                    img[(ky + dy) % N, kx + dx] *= 0.62 + 0.3 * d
-    img *= (0.94 + 0.12 * fbm(12))[..., None]
-    beam = np.array([96, 62, 34], float)
-    beam_n = (0.9 + 0.2 * fbm(13))[..., None]
-    frame = np.zeros((N, N), bool)
-    frame[:3, :] = frame[-3:, :] = True
-    frame[:, :3] = frame[:, -3:] = True
-    img[frame] = (beam * beam_n)[frame]
-    # zastrzał: pas 3 px z lewego dołu do prawej góry
-    yy, xx = np.mgrid[0:N, 0:N]
-    dist = (xx + yy - (N - 1)) / np.sqrt(2)
-    brace = (np.abs(dist) <= 1.6) & ~frame
-    img[brace] = (beam * 1.08 * beam_n)[brace]
-    img[(np.abs(dist - 1.9) < 0.6) & ~frame] *= 0.6       # cień pod zastrzałem
-    img[(np.abs(dist + 1.9) < 0.6) & ~frame] *= 1.0
-    # fazy belek
-    bevel(img, 0, 0, N - 1, N - 1, 1.25, 0.6)
-    img[3, 3:N - 3] *= 0.62       # cień ramy na deskach
-    img[3:N - 3, 3] *= 0.7
-    img[N - 4, 3:N - 3] *= 1.08
-    for x, y in ((1, 1), (N - 3, 1), (1, N - 3), (N - 3, N - 3), (14, 14)):
-        bolt(img, x, y, (92, 92, 98))
+                img[ky, (kx + dx) % N] *= 0.6
+                img[ky + 1, (kx + dx) % N] *= 0.75 if dx else 0.55
+    img *= (0.92 + 0.14 * fbm(103))[..., None]
+    # wiązanie liną: pionowe sploty co pół bloku, przesunięte, żeby nie wyglądały jak ramka
+    rope = np.array([196, 170, 118], float)
+    for rx in (11,):
+        for y in range(N):
+            if y % 8 == 7:
+                continue
+            k = 1.15 if (y // 2) % 2 == 0 else 0.85
+            img[y, rx] = rope * k
+            img[y, rx + 1] = rope * k * 0.78
+        img[:, rx + 2] *= 0.7                             # cień liny na balu
     return to_image(img)
 
 
-# ------------------------------------------------------------------ P2 kamień ciosany
+# ------------------------------------------------------------------ P2 mur z polnych kamieni
+
+P2_POINTS = [(4, 5), (15, 3), (26, 6), (9, 13), (21, 14), (30, 17), (3, 21), (13, 23), (24, 25), (7, 30), (18, 31)]
+
 
 def p2():
-    """Ciosy w trzech rzędach, każdy z własnym odcieniem i fazą, wpuszczone fugi i drobne rysy."""
-    rnd = np.random.default_rng(21)
-    img = canvas((86, 86, 90))           # fuga
-    noise = fbm(22)
-    speck = np.random.default_rng(23).random((N, N))
-    rows = [(0, 9, [(0, 13), (14, 31)]), (10, 20, [(0, 6), (7, 22), (23, 31)]), (21, 31, [(0, 15), (16, 31)])]
-    for y0, y1, stones in rows:
-        for x0, x1 in stones:
-            tone = 128 + rnd.integers(-14, 15)
-            warm = rnd.integers(-3, 5)
-            sx0, sy0, sx1, sy1 = x0 + 1, y0 + 1, x1, y1
-            reg = (slice(sy0, sy1 + 1), slice(sx0, sx1 + 1))
-            img[reg] = np.array([tone + warm, tone, tone - warm + 2], float)
-            img[reg] *= (0.86 + 0.26 * noise[reg])[..., None]
-            sp = speck[reg]
-            img[reg][sp > 0.93] *= 0.8
-            img[reg][sp < 0.05] *= 1.12
-            bevel(img, sx0, sy0, sx1, sy1, 1.2, 0.68, width=2)
-            # rysa
-            if rnd.random() < 0.5 and sx1 - sx0 > 8:
-                cx = int(rnd.integers(sx0 + 3, sx1 - 3))
-                cy = sy0 + 2
-                for _ in range(int(rnd.integers(3, 6))):
-                    if cy >= sy1 - 1:
-                        break
-                    img[cy, cx] *= 0.68
-                    cy += 1
-                    cx += int(rnd.integers(-1, 2))
-    # krawędź bloku
-    bevel(img, 0, 0, N - 1, N - 1, 1.1, 0.75)
+    """Nieregularne kamienie (Voronoi) wpuszczone w zaprawę, każdy z własnym odcieniem i fazą.
+    Wzór zawija się na krawędziach, więc kamienie przechodzą na sąsiedni blok bez szwu."""
+    rnd = np.random.default_rng(201)
+    idx, f1, f2 = voronoi(P2_POINTS)
+    edge = (f2 - f1) < 1.3
+    tones = 112 + rnd.integers(-16, 20, len(P2_POINTS))
+    warm = rnd.integers(-4, 8, len(P2_POINTS))
+    img = np.zeros((N, N, 3), float)
+    t = tones[idx].astype(float)
+    w = warm[idx].astype(float)
+    img[..., 0] = t + w
+    img[..., 1] = t + w * 0.4
+    img[..., 2] = t - w * 0.3 + 3
+    # kopułka kamienia: jaśniejszy środek, ciemniejszy brzeg
+    dome = np.clip((f2 - f1) / 6, 0, 1)
+    img *= (0.8 + 0.25 * dome)[..., None]
+    img *= (0.85 + 0.25 * fbm(202))[..., None]
+    cell_bevel(img, np.where(edge, -1, idx), edge, 1.18, 0.7)
+    mortar = np.array([150, 142, 126], float) * (0.85 + 0.2 * fbm(203))[..., None]
+    img[edge] = mortar[edge] * 0.8
+    # porosty na kilku kamieniach
+    moss = (vnoise(204, 8) > 0.74) & ~edge
+    tint(img, moss.astype(float), (92, 110, 62), 0.35)
     return to_image(img)
 
 
-# ------------------------------------------------------------------ P3 blacha falista
+# ------------------------------------------------------------------ P3 łatana blacha
+
+P3_PLATES = [(0, 0, 13, 15), (14, 0, 31, 15), (0, 16, 5, 31), (6, 16, 21, 31), (22, 16, 31, 31)]
+
 
 def p3():
-    """Blacha falista z cieniowaniem fali, zakładka z nitami w połowie, zacieki rdzy i kątownik na brzegu."""
+    """Spawane arkusze blachy różnej wielkości i odcienia (szara, ocynk, zardzewiała), z wgnieceniami,
+    spawami i zaciekami. Brzegi arkuszy nie pokrywają się z brzegiem bloku, więc ściana nie ma kratki."""
+    rnd = np.random.default_rng(301)
     img = np.zeros((N, N, 3), float)
-    xs = np.arange(N)
-    wave = 0.5 + 0.5 * np.cos(xs * 2 * np.pi / 8)          # 4 fale na blok
-    slope = -np.sin(xs * 2 * np.pi / 8)                     # światło z lewej
-    k = 0.78 + 0.22 * wave + 0.16 * slope
-    base = np.array([172, 178, 184], float)
-    img[:] = base * k[None, :, None]
-    img *= (0.93 + 0.12 * fbm(31))[..., None]
-    # zakładka: dolna blacha wchodzi pod górną w połowie
-    img[15, :] *= 0.55
-    img[16, :] *= 1.2
-    # rdza: zacieki w dół od nitów i plamy
-    rust = np.array([150, 82, 44], float)
-    rn = vnoise(32, 8)
-    patch = np.clip((rn - 0.7) / 0.2, 0, 1) * 0.3
-    patch[14:18, :] = 0
-    tint(img, patch, rust, 1.0)
-    rnd = np.random.default_rng(33)
-    for x in (6, 14, 22, 30):
-        length = int(rnd.integers(4, 10))
-        for i in range(length):
-            a = 0.4 * (1 - i / length)
-            y = 18 + i
-            if y < N - 3:
-                img[y, x - 1] = img[y, x - 1] * (1 - a) + rust * a
-    # kątownik na brzegu
-    frame_c = np.array([128, 132, 138], float)
-    fr = np.zeros((N, N), bool)
-    fr[:2, :] = fr[-2:, :] = True
-    fr[:, :2] = fr[:, -2:] = True
-    img[fr] = frame_c * (0.9 + 0.2 * fbm(34))[fr][..., None]
-    bevel(img, 0, 0, N - 1, N - 1, 1.3, 0.55)
-    img[2, 2:N - 2] *= 0.6
-    img[2:N - 2, 2] *= 0.72
-    # nity na zakładce i w rogach
-    for x in (2, 9, 17, 25):
-        bolt(img, x + 2, 16, (205, 208, 212))
-    for x, y in ((0, 0), (N - 2, 0), (0, N - 2), (N - 2, N - 2)):
-        bolt(img, x, y, (205, 208, 212))
+    colors = [(166, 170, 174), (146, 122, 104), (184, 188, 182), (132, 140, 150), (158, 150, 138)]
+    idx = np.zeros((N, N), int)
+    # przesunięcie o 5 px w poziomie i 3 w pionie: szwy wypadają w środku bloku
+    for k, (x0, y0, x1, y1) in enumerate(P3_PLATES):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                idx[(y + 3) % N, (x + 5) % N] = k
+    for k, c in enumerate(colors):
+        img[idx == k] = c
+    img *= (0.88 + 0.2 * fbm(302))[..., None]
+    dents = vnoise(303, 8)
+    img *= (0.92 + 0.14 * dents)[..., None]
+    seam = (np.roll(idx, 1, 0) != idx) | (np.roll(idx, 1, 1) != idx)
+    cell_bevel(img, idx, np.zeros((N, N), bool), 1.22, 0.62)
+    # spaw: koraliki wzdłuż szwów
+    yy, xx = np.mgrid[0:N, 0:N]
+    bead = seam & (((xx + yy) % 2) == 0)
+    img[seam] = np.array([92, 86, 80], float)
+    img[bead] = np.array([196, 180, 150], float)
+    # zacieki rdzy w dół od szwów poziomych
+    rust = np.array([142, 74, 38], float)
+    for x in range(0, N, 3):
+        for y in range(N):
+            if seam[y, x] and np.roll(idx, 1, 0)[y, x] != idx[y, x] and rnd.random() < 0.5:
+                length = int(rnd.integers(2, 7))
+                for i in range(1, length):
+                    a = 0.45 * (1 - i / length)
+                    yy2 = (y + i) % N
+                    img[yy2, x] = img[yy2, x] * (1 - a) + rust * a
     return to_image(img)
 
 
 # ------------------------------------------------------------------ P4 stal zbrojona
 
 def p4():
-    """Szczotkowana ciemna stal w czterech polach, gruby krzyż z płaskowników, śruby sześciokątne."""
+    """Grube płyty stalowe ułożone w cegłę (16×8, co drugi rząd przesunięty), szczotkowane, głęboko
+    fazowane, ze śrubami na łączeniach. Chłodny niebieskawy grafit."""
     img = np.zeros((N, N, 3), float)
-    rnd = np.random.default_rng(41)
-    streak = rnd.random(N)
-    streak = np.convolve(np.tile(streak, 3), np.ones(3) / 3, 'same')[N:2 * N]
-    base = np.array([82, 92, 106], float)
-    img[:] = base * (0.9 + 0.16 * streak)[:, None, None]
-    img *= (0.92 + 0.14 * fbm(42))[..., None]
-    # pola (płyty) z fazą
-    for x0, y0, x1, y1 in ((2, 2, 13, 13), (18, 2, 29, 13), (2, 18, 13, 29), (18, 18, 29, 29)):
-        bevel(img, x0, y0, x1, y1, 1.18, 0.7)
-    # płaskowniki
-    strap = np.array([126, 136, 150], float)
-    sn = (0.92 + 0.14 * fbm(43))[..., None]
-    v = rect_mask(14, 0, 17, N - 1)
-    h = rect_mask(0, 14, N - 1, 17)
-    border = np.zeros((N, N), bool)
-    border[:2, :] = border[-2:, :] = True
-    border[:, :2] = border[:, -2:] = True
-    m = v | h | border
-    img[m] = (strap * sn)[m]
-    bevel(img, 14, 0, 17, N - 1, 1.25, 0.6)
-    bevel(img, 0, 14, N - 1, 17, 1.25, 0.6)
-    bevel(img, 0, 0, N - 1, N - 1, 1.3, 0.5)
-    # cień kontaktowy płaskowników na płycie
-    img[2:14, 18] *= 0.65
-    img[2:14, 13] *= 1.0
-    img[18, 2:14] *= 0.65
-    img[18, 18:30] *= 0.65
-    img[2:14, 2] *= 0.75
-    img[2, 2:14] *= 0.75
-    # zużycie krawędzi: jaśniejsze piksele na rogach płaskowników
-    wear = rnd.random((N, N)) > 0.86
-    img[m & wear] *= 1.18
-    # śruby
-    for x, y in ((5, 5), (25, 5), (5, 25), (25, 25), (15, 15), (15, 4), (15, 26), (4, 15), (26, 15)):
-        bolt(img, x, y, (190, 198, 210))
+    rnd = np.random.default_rng(401)
+    idx = np.zeros((N, N), int)
+    yy, xx = np.mgrid[0:N, 0:N]
+    row = yy // 8
+    col = ((xx + (row % 2) * 8) % N) // 16
+    idx = row * 2 + col
+    tones = 0.88 + 0.2 * rnd.random(8)
+    base = np.array([78, 90, 108], float)
+    streak = np.convolve(np.tile(rnd.random(N), 3), np.ones(3) / 3, 'same')[N:2 * N]
+    img[:] = base
+    img *= tones[idx][..., None]
+    img *= (0.9 + 0.16 * streak)[:, None, None]
+    img *= (0.94 + 0.1 * fbm(402))[..., None]
+    for w, (kl, kd) in enumerate(((1.32, 0.5), (1.12, 0.78))):
+        up = np.roll(idx, 1 + w, 0) != idx
+        left = np.roll(idx, 1 + w, 1) != idx
+        down = np.roll(idx, -1 - w, 0) != idx
+        right = np.roll(idx, -1 - w, 1) != idx
+        img[up | left] *= kl
+        img[(down | right) & ~(up | left)] *= kd
+    # śruby na środku krótszych boków płyt
+    for r in range(4):
+        y = r * 8 + 3
+        off = (r % 2) * 8
+        for c in range(2):
+            x = (c * 16 + 2 - off) % N
+            bolt(img, x, y, (172, 182, 196))
     return to_image(img)
 
 
-# ------------------------------------------------------------------ P5 pancerz wojskowy
+# ------------------------------------------------------------------ P5 pancerz heksagonalny
+
+P5_POINTS = [(8, 8), (24, 8), (0, 24), (16, 24)]
+
 
 def p5():
-    """Grafitowo-oliwkowy pancerz: blacha ryflowana w środku, gruba rama z fazą, pasy ostrzegawcze góra i dół."""
+    """Heksagonalne płyty pancerza (zawijana siatka, ok. 16 px), grafitowo-oliwkowe, z fazą i
+    wytłoczonym pierścieniem i śrubą w środku. Wzór łączy się przez bloki."""
+    idx, f1, f2 = voronoi(P5_POINTS)
+    edge = (f2 - f1) < 1.2
     img = np.zeros((N, N, 3), float)
-    base = np.array([62, 68, 58], float)
+    base = np.array([78, 88, 70], float)
+    tones = [1.0, 0.9, 0.95, 1.06]
     img[:] = base
-    img *= (0.9 + 0.16 * fbm(51))[..., None]
-    # blacha ryflowana w polu środkowym: krótkie wypukłe kreski na przemian / i \ w polach 4×4
-    yy, xx = np.mgrid[0:N, 0:N]
-    inner = rect_mask(6, 8, 25, 23)
-    img[inner] *= 0.84
-    for cy in range(8, 24, 4):
-        for cx in range(6, 26, 4):
-            slash = ((cx - 6) // 4 + (cy - 8) // 4) % 2 == 0
-            pts = [(cx + 1, cy + 2), (cx + 2, cy + 1)] if slash else [(cx + 1, cy + 1), (cx + 2, cy + 2)]
-            for px, py in pts:
-                img[py, px] *= 1.6
-            sx, sy = pts[-1] if slash else pts[-1]
-            if sy + 1 <= 23:
-                img[sy + 1, sx] *= 0.72
-    bevel(img, 6, 8, 25, 23, 0.6, 1.35)          # wpuszczone pole: odwrócona faza
-    # rama i narożne płyty
-    for x0, y0, x1, y1 in ((0, 6, 5, 25), (26, 6, 31, 25)):
-        bevel(img, x0, y0, x1, y1, 1.25, 0.6)
-    # pasy ostrzegawcze góra i dół
-    yellow = np.array([226, 178, 36], float)
-    black = np.array([30, 30, 28], float)
-    stripes = ((xx + yy) // 3) % 2 == 0
-    band = (yy < 6) | (yy > 25)
-    img[band & stripes] = yellow
-    img[band & ~stripes] = black
-    img[band] *= (0.85 + 0.2 * fbm(52))[band][..., None]
-    # zarysowania farby na pasach
-    rnd = np.random.default_rng(53)
-    scratch = rnd.random((N, N)) > 0.9
-    img[band & scratch] = (base * 1.3)
-    bevel(img, 0, 0, N - 1, 5, 1.25, 0.55)
-    bevel(img, 0, 26, N - 1, N - 1, 1.25, 0.55)
-    bevel(img, 0, 0, N - 1, N - 1, 1.3, 0.5)
-    # śruby
-    for x, y in ((2, 9), (2, 21), (28, 9), (28, 21), (2, 15), (28, 15)):
-        bolt(img, x, y, (150, 156, 144))
+    img *= np.array(tones)[idx][..., None]
+    img *= (0.9 + 0.16 * fbm(501))[..., None]
+    # środek płyty lekko wypukły
+    dome = np.clip((f2 - f1) / 8, 0, 1)
+    img *= (0.84 + 0.26 * dome)[..., None]
+    cell_bevel(img, np.where(edge, -1, idx), edge, 1.3, 0.62)
+    img[edge] = np.array([24, 26, 24], float)
+    # pierścień wokół środka płyty (wytłoczenie)
+    ring = ~edge & (np.abs(f1 - 4.0) < 0.6)
+    img[ring] *= 0.78
+    ring_l = ~edge & (np.abs(f1 - 3.2) < 0.5)
+    img[ring_l] *= 1.12
+    # śruba w środku każdej płyty
+    for px, py in P5_POINTS:
+        bolt(img, int(px) - 1, int(py) - 1, (150, 158, 144))
     return to_image(img)
 
 
