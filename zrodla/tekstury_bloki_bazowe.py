@@ -312,4 +312,70 @@ def p5():
     return to_image(render(h, alb, metal=metal, gloss=26, spec=0.45, ao_k=0.11))
 
 
-TEXTURES = {'p1': p1, 'p2': p2, 'p3': p3, 'p4': p4, 'p5': p5}
+# ------------------------------------------------------------------ styl spokojny (używany w paczce)
+#
+# Mniej detali i kontrastu niż wersje wyżej (zostają do porównania): deski, ciosy, gładka blacha z nitami,
+# szczotkowana płyta stalowa ze śrubami, matowa płyta pancerna.
+
+def soft_render(h, alb, metal=0.0, spec=0.18, gloss=20):
+    return render(h, alb, metal=metal, gloss=gloss, spec=spec, ao_k=0.05)
+
+def s1():
+    # deski pionowe, 4 na blok, delikatne słoje
+    rnd = np.random.default_rng(1)
+    pw = N / 4
+    k = (XX // pw).astype(int)
+    lx = XX % pw
+    tone = rnd.uniform(0.92, 1.06, 4)[k]
+    grain = fbm(2, base=2, sx=6, sy=1)
+    h = 1.5 * np.clip(np.minimum(lx, pw - lx), 0, 2) + 0.6 * grain
+    alb = np.array([164, 122, 78]) * (tone * (0.92 + 0.12 * grain))[..., None]
+    return to_image(soft_render(h, alb, spec=0.04))
+
+def s2():
+    # duże ciosy: 2 rzędy, przesunięte, płaskie z lekką fazą
+    ph, pw = 64, 64
+    row = (YY // ph).astype(int)
+    xs = (XX + (row % 2) * 32) % N
+    e = np.minimum(np.minimum(xs % pw, pw - xs % pw), np.minimum(YY % ph, ph - YY % ph))
+    rnd = np.random.default_rng(3)
+    idx = row * 2 + (xs // pw).astype(int)
+    tone = rnd.uniform(0.93, 1.05, 4)[idx]
+    h = 1.6 * np.clip(e, 0, 3) + 0.8 * fbm(4, base=8)
+    alb = np.array([146, 144, 140]) * (tone * (0.93 + 0.1 * fbm(5, base=8)))[..., None]
+    return to_image(soft_render(h, alb, spec=0.04))
+
+def s3():
+    # gładka blacha, jedna pozioma zakładka, kilka nitów
+    h = 0.5 * fbm(6, base=4) + np.where(YY > 64, 1.2, 0)
+    alb = np.array([168, 172, 176]) * (0.94 + 0.08 * fbm(7, base=4))[..., None]
+    for x in (16, 48, 80, 112):
+        dh, m = dome(x, 70, 2.8, 2.0)
+        h = np.where(m, h + dh, h)
+    return to_image(soft_render(h, alb, metal=0.7, spec=0.25))
+
+def s4():
+    # płyta stalowa z delikatną fazą i 4 śrubami
+    e = np.minimum(np.minimum(XX, N - XX), np.minimum(YY, N - YY))
+    brushed = fbm(8, base=2, sx=1, sy=20)
+    h = 1.4 * np.clip(e, 0, 4) + 0.3 * brushed
+    alb = np.array([104, 114, 128]) * (0.94 + 0.1 * brushed)[..., None]
+    for x, y in ((16, 16), (112, 16), (16, 112), (112, 112)):
+        dh, m = dome(x, y, 4.0, 3.0)
+        h = np.where(m, h + dh, h)
+    return to_image(soft_render(h, alb, metal=0.9, spec=0.3, gloss=26))
+
+def s5():
+    # ciemna płyta pancerna, dwie poziome fugi, matowa oliwkowo-grafitowa
+    e = np.minimum(np.minimum(XX, N - XX), np.minimum(YY, N - YY))
+    band = np.abs(((YY + 21) % 43) - 21.5)
+    h = 1.4 * np.clip(e, 0, 4) + 0.4 * fbm(9, base=6)
+    alb = np.array([70, 76, 66]) * (0.94 + 0.08 * fbm(10, base=4))[..., None]
+    for x, y in ((16, 16), (112, 16), (16, 112), (112, 112)):
+        dh, m = dome(x, y, 3.5, 2.5)
+        h = np.where(m, h + dh, h)
+    return to_image(soft_render(h, alb, metal=0.5, spec=0.2))
+
+
+TEXTURES = {'p1': s1, 'p2': s2, 'p3': s3, 'p4': s4, 'p5': s5}
+
