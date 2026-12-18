@@ -209,6 +209,8 @@ def main():
     axonguns(DST)
     from gen_luski import patch as luski   # łuski AxonGuns axon:luska_* (gen_luski.py)
     luski(DST)
+    from gen_bloki_bazowe import patch as bloki_bazowe   # bloki bazowe P1–P5 i młotek AxonPlot (gen_bloki_bazowe.py)
+    bloki_bazowe(DST)
     dekoracje_v4.verify(DST)
     from sprawdz_paczke import main as sprawdz   # nie zostawiaj uszkodzonej paczki
     if sprawdz([DST]):

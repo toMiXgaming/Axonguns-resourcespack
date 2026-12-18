@@ -625,3 +625,12 @@ Pikselowe plakietki rang (żeton z ikoną i tabliczka z nazwą) jako znaki czcio
 | U+EC05 | `gracz` | OCALAŁY |
 
 Zakres U+EC00–U+EC1F jest zarezerwowany na plakietki. Nowa ranga: wpis w `RANGI` (znak, napis, ikona, kolory), ikona 10×10 kropek w `ICONS`. Znaki trafiają do tego samego `default.json` co tablica (`tablica.pliki()`), więc `build_pack.py` i `dodaj_tablice.py` biorą je same. Podgląd: `python3 zrodla/preview_rangi.py` → `podglady/rangi-czat.png`.
+
+## Bloki bazowe AxonPlot (P1–P5) i Młotek budowlany
+
+`zrodla/gen_bloki_bazowe.py` (wołany z `build_pack.py` i `buduj_1_21_11.py`; sam z siebie łata podane zipy) dodaje:
+- `assets/minecraft/blockstates/mushroom_stem.json`: trzon grzyba z układem ścian 1–5 (bity: góra 1, dół 2, północ 4, południe 8, wschód 16, zachód 32) to bloki bazowe `axon:block/blok_p1` … `blok_p5`. Pozostałe układy wyglądają jak w vanilli (strona z bitem to kora trzonu, bez bitu wnętrze grzyba, modele `axon:block/trzon/<maska>`), więc naturalne trzony się nie zmieniają.
+- tekstury 16×16 `axon:block/blok_bazowy/p1` … `p5`: szkielet drewniany z zastrzałem, kamień ciosany, blacha z nitami, stal zbrojona z krzyżem z płaskowników, pancerz wojskowy z żółto-czarnym pasem,
+- przedmioty `axon:blok_p1` … `axon:blok_p5` i `axon:mlotek_budowlany` (model 3D młotka) dla komponentu `item_model` (AxonPlot `base-blocks.tiers.<n>.item-model` i `base-blocks.hammer.item-model`).
+
+Podgląd: `python3 zrodla/gen_bloki_bazowe.py --podglad` → `podglady/bloki-bazowe.png`.
