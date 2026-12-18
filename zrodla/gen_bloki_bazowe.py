@@ -193,7 +193,7 @@ def tex_mlotek():
     return img
 
 
-TEXTURES = {'p1': tex_p1, 'p2': tex_p2, 'p3': tex_p3, 'p4': tex_p4, 'p5': tex_p5}
+from tekstury_bloki_bazowe import TEXTURES   # 32×32, numpy (tekstury_bloki_bazowe.py)
 
 
 # ------------------------------------------------------------------ modele
@@ -324,17 +324,20 @@ def _iso_cube(tex, size):
 
 
 def podglad(path):
-    """Podgląd: pięć poziomów jako kostki (rzut izometryczny) nad płaskimi teksturami i tekstura młotka."""
+    """Podgląd: każdy poziom jako kostka (rzut izometryczny) i ściana 3×3, żeby było widać kafelkowanie."""
     names = ('p1', 'p2', 'p3', 'p4', 'p5')
-    size, scale = 96, 8
-    cell = 2 * size + 24
-    img = Image.new('RGBA', (len(names) * cell + 24, 2 * size + 16 * scale + 64), (36, 38, 44, 255))
+    size = 96
+    wall = 3 * 64
+    cell = max(2 * size, wall) + 24
+    img = Image.new('RGBA', (len(names) * cell + 24, 2 * size + wall + 56), (36, 38, 44, 255))
     for i, n in enumerate(names):
         t = TEXTURES[n]()
         x = 24 + i * cell
-        img.alpha_composite(_iso_cube(t, size), (x, 16))
-        flat = t.resize((16 * scale, 16 * scale), Image.NEAREST)
-        img.alpha_composite(flat, (x + size - 8 * scale, 2 * size + 40))
+        img.alpha_composite(_iso_cube(t, size), (x + (cell - 24 - 2 * size) // 2, 16))
+        tile = t.resize((64, 64), Image.NEAREST)
+        for gy in range(3):
+            for gx in range(3):
+                img.alpha_composite(tile, (x + (cell - 24 - wall) // 2 + gx * 64, 2 * size + 40 + gy * 64))
     img.convert('RGB').save(path)
 
 
