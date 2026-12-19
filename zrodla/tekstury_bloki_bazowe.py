@@ -312,7 +312,7 @@ def p5():
     return to_image(render(h, alb, metal=metal, gloss=26, spec=0.45, ao_k=0.11))
 
 
-# ------------------------------------------------------------------ styl spokojny (używany w paczce)
+# ------------------------------------------------------------------ styl spokojny
 #
 # Mniej detali i kontrastu niż wersje wyżej (zostają do porównania): deski, ciosy, gładka blacha z nitami,
 # szczotkowana płyta stalowa ze śrubami, matowa płyta pancerna.
@@ -377,5 +377,123 @@ def s5():
     return to_image(soft_render(h, alb, metal=0.5, spec=0.2))
 
 
-TEXTURES = {'p1': s1, 'p2': s2, 'p3': s3, 'p4': s4, 'p5': s5}
+# ------------------------------------------------------------------ styl średni (używany w paczce)
+#
+# Spokojna baza ze stylu wyżej plus kilka detali na poziom: okucia i sęki, obite krawędzie ciosów,
+# rdza przy nitach, żebro i przetarcia na stali, nakładka i pas ostrzegawczy na pancerzu.
+
+def R(h, alb, metal=0.0, spec=0.2, gloss=22):
+    return render(h, alb, metal=metal, gloss=gloss, spec=spec, ao_k=0.07)
+
+def edge():
+    return np.minimum(np.minimum(XX, N - XX), np.minimum(YY, N - YY))
+
+def bolts(h, alb, pts, r=3.6, hh=2.6, col=(150, 152, 156)):
+    m_all = np.zeros((N, N), bool)
+    for x, y in pts:
+        dh, m = dome(x, y, r, hh)
+        h = np.where(m, h + dh, h)
+        m_all |= m
+    alb = np.where(m_all[..., None], np.array(col), alb)
+    return h, alb, m_all
+
+def m1():
+    """Deski pionowe z sękami i słojami, poziome okucie z blachy u góry i u dołu z gwoździami."""
+    rnd = np.random.default_rng(1)
+    pw = N / 4
+    k = (XX // pw).astype(int)
+    lx = XX % pw
+    tone = rnd.uniform(0.9, 1.08, 4)[k]
+    grain = fbm(2, base=2, sx=8, sy=1)
+    h = 1.6 * np.clip(np.minimum(lx, pw - lx), 0, 2) + 1.0 * grain
+    alb = np.array([166, 122, 76]) * (tone * (0.86 + 0.22 * grain))[..., None]
+    for i in range(4):                                    # sęki
+        kx, ky = i * pw + rnd.uniform(8, pw - 8), rnd.uniform(15, N - 15)
+        d = np.hypot((XX - kx) * 1.4, YY - ky)
+        alb = mix(alb, np.array([96, 64, 38]), np.clip(1 - d / 5, 0, 1) * 0.85)
+        h -= np.clip(1 - d / 5, 0, 1) * 0.8
+    strap = ((YY > 14) & (YY < 26)) | ((YY > N - 26) & (YY < N - 14))
+    h = np.where(strap, 5 + 0.4 * fbm(3, base=16), h)
+    alb = np.where(strap[..., None], np.array([92, 92, 96]) * (0.9 + 0.2 * fbm(4, base=8))[..., None], alb)
+    pts = [(i * pw + pw / 2, y) for i in range(4) for y in (20, N - 20)]
+    h, alb, _ = bolts(h, alb, pts, 2.8, 2.0, (120, 120, 124))
+    metal = np.where(strap, 0.7, 0.0)
+    return to_image(R(h, alb, metal=metal, spec=0.25))
+
+def m2():
+    """Duże ciosy z lekko obitymi krawędziami, różnym odcieniem i drobnymi rysami."""
+    ph, pw = 64, 64
+    row = (YY // ph).astype(int)
+    xs = (XX + (row % 2) * 32) % N
+    lx, ly = xs % pw, YY % ph
+    chip = fbm(5, base=16)
+    e = np.minimum(np.minimum(lx, pw - lx), np.minimum(ly, ph - ly)) - 2.5 * chip
+    rnd = np.random.default_rng(3)
+    idx = row * 2 + (xs // pw).astype(int)
+    tone = rnd.uniform(0.88, 1.08, 4)[idx]
+    rough = fbm(6, base=8)
+    h = 2.0 * np.clip(e, 0, 4) + 1.4 * rough
+    alb = np.array([148, 144, 138]) * (tone * (0.86 + 0.2 * rough))[..., None]
+    alb = np.where((e < 1)[..., None], np.array([92, 88, 82]), alb)
+    crack = np.abs(fbm(7, base=3) - 0.5) < 0.012
+    alb = np.where((crack & (e > 4))[..., None], alb * 0.7, alb)
+    return to_image(R(h, alb, spec=0.05))
+
+def m3():
+    """Blacha z łagodną falą, zakładką z nitami i śladami rdzy przy nitach."""
+    wave = np.sin(XX * 2 * np.pi / 32)
+    h = 1.6 * wave + 0.5 * fbm(8, base=4) + np.where(YY > 64, 1.5, 0)
+    alb = np.array([166, 170, 174]) * (0.9 + 0.14 * fbm(9, base=4))[..., None]
+    pts = [(x, 71) for x in range(8, N, 16)]
+    rust = np.zeros((N, N))
+    for x, y in pts:
+        d = np.hypot((XX - x) * 1.6, np.clip(YY - y, 0, None) * 0.35 + np.clip(y - YY, 0, None) * 2)
+        rust = np.maximum(rust, np.clip(1 - d / 9, 0, 1))
+    rust *= 0.7 + 0.5 * fbm(10, base=16)
+    alb = mix(alb, np.array([136, 80, 44]), np.clip(rust, 0, 0.8))
+    h, alb, _ = bolts(h, alb, pts, 2.8, 2.2, (184, 186, 188))
+    alb[YY.astype(int) == 64] *= 0.6
+    return to_image(R(h, alb, metal=(1 - np.clip(rust, 0, 1)) * 0.8, spec=0.3))
+
+def m4():
+    """Szczotkowana płyta stalowa z wpuszczonym polem, poziomym żebrem wzmacniającym i śrubami; przetarte krawędzie."""
+    e = edge()
+    brushed = fbm(11, base=2, sx=1, sy=20)
+    inset = (e > 12)
+    h = 1.6 * np.clip(e, 0, 4) - np.where(inset, 2.0, 0) + 0.3 * brushed
+    rib = np.abs(YY - N / 2) < 6
+    h = np.where(rib, 4 + 1.5 * np.cos((YY - N / 2) / 6 * np.pi / 2), h)
+    alb = np.array([100, 112, 128]) * (0.9 + 0.16 * brushed)[..., None]
+    wear = (e < 4) & (fbm(12, base=16) > 0.55)
+    alb = np.where(wear[..., None], np.array([168, 176, 186]), alb)
+    pts = [(10, 10), (N - 10, 10), (10, N - 10), (N - 10, N - 10), (22, N / 2), (N - 22, N / 2)]
+    h, alb, _ = bolts(h, alb, pts, 4.0, 3.0, (156, 162, 170))
+    return to_image(R(h, alb, metal=0.9, spec=0.35, gloss=28))
+
+def m5():
+    """Matowa płyta pancerna z fazowanymi rogami, wypukłą nakładką w środku, pasem ostrzegawczym i śrubami."""
+    e = edge()
+    corner = np.minimum(np.minimum(XX + YY, (N - XX) + YY), np.minimum(XX + (N - YY), (N - XX) + (N - YY))) / np.sqrt(2)
+    ee = np.minimum(e, corner - 10)
+    h = 1.8 * np.clip(ee, 0, 5) + 0.4 * fbm(13, base=6)
+    paint = np.array([74, 82, 66]) * (0.9 + 0.14 * fbm(14, base=4))[..., None]
+    cx, cy = np.abs(XX - N / 2), np.abs(YY - N / 2 + 6)
+    plate_e = np.minimum(36 - cx, 30 - cy)
+    raised = plate_e > 0
+    h = np.where(raised, h + 1.6 * np.clip(plate_e, 0, 3), h)
+    alb = paint
+    chip = (ee < 5) & (ee > 0.5) & (fbm(15, base=16) > 0.6)
+    alb = np.where(chip[..., None], np.array([150, 152, 150]), alb)
+    tab = (YY > N - 30) & (YY < N - 14) & (XX > N / 2 - 30) & (XX < N / 2 + 30)
+    stripes = (((XX + YY) // 8) % 2 == 0)
+    alb = np.where((tab & stripes)[..., None], np.array([210, 170, 44]), alb)
+    alb = np.where((tab & ~stripes)[..., None], np.array([34, 34, 30]), alb)
+    alb = np.where((ee < 0.5)[..., None], np.array([30, 32, 30]), alb)
+    pts = [(16, 16), (N - 16, 16), (16, N - 16), (N - 16, N - 16)]
+    h, alb, bm = bolts(h, alb, pts, 3.6, 2.6, (140, 146, 136))
+    metal = np.where(chip | bm, 0.9, 0.2)
+    return to_image(R(h, alb, metal=metal, spec=0.3))
+
+
+TEXTURES = {'p1': m1, 'p2': m2, 'p3': m3, 'p4': m4, 'p5': m5}
 
