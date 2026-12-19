@@ -377,7 +377,7 @@ def s5():
     return to_image(soft_render(h, alb, metal=0.5, spec=0.2))
 
 
-# ------------------------------------------------------------------ styl średni (używany w paczce)
+# ------------------------------------------------------------------ styl średni
 #
 # Spokojna baza ze stylu wyżej plus kilka detali na poziom: okucia i sęki, obite krawędzie ciosów,
 # rdza przy nitach, żebro i przetarcia na stali, nakładka i pas ostrzegawczy na pancerzu.
@@ -495,5 +495,164 @@ def m5():
     return to_image(R(h, alb, metal=metal, spec=0.3))
 
 
-TEXTURES = {'p1': m1, 'p2': m2, 'p3': m3, 'p4': m4, 'p5': m5}
+# ------------------------------------------------------------------ styl surowy (używany w paczce)
+#
+# Klimat survivalowej bazy: szkielet z gałęzi, mur z polnego kamienia, zardzewiała blacha falista,
+# spawana stal z nitami, ciężki malowany pancerz z włazem.
+
+def RR(h, alb, metal=0.0, spec=0.15, gloss=18, ao=0.09):
+    return render(h, alb, metal=metal, gloss=gloss, spec=spec, ao_k=ao)
+
+def stick(h, alb, mask_fn, dist, radius, hbase, col, rough_seed):
+    """Walcowy patyk: dist = odległość od osi."""
+    m = dist < radius
+    prof = np.sqrt(np.clip(1 - (dist / radius) ** 2, 0, 1))
+    bark = fbm(rough_seed, base=4, sx=1, sy=6) if mask_fn == 'v' else fbm(rough_seed, base=4, sx=6, sy=1)
+    hh = hbase + radius * 0.8 * prof + 0.8 * bark
+    upd = m & (hh > h)
+    h = np.where(upd, hh, h)
+    c = np.array(col) * (0.75 + 0.4 * bark)[..., None] * (0.8 + 0.25 * prof)[..., None]
+    alb = np.where(upd[..., None], c, alb)
+    return h, alb
+
+def r1():
+    """Szkielet z gałęzi: ciemna pustka w środku, trzy poziome żerdzie, gęste pionowe, lekko krzywe witki."""
+    rnd = np.random.default_rng(1)
+    h = np.zeros((N, N)) + 0.5 * fbm(2, base=8)
+    alb = np.array([28, 24, 20]) * (0.8 + 0.4 * fbm(3, base=8))[..., None]   # cień w głębi
+    # pionowe witki
+    for i in range(9):
+        x0 = (i + 0.5) * N / 9 + rnd.uniform(-3, 3)
+        amp = rnd.uniform(1, 3.5)
+        ph = rnd.uniform(0, 6)
+        r = rnd.uniform(2.2, 3.6)
+        xc = x0 + amp * np.sin(YY * 2 * np.pi / N + ph)
+        d = np.abs(((XX - xc) + N / 2) % N - N / 2)
+        col = (150, 118, 80) if i % 3 else (126, 104, 80)
+        h, alb = stick(h, alb, 'v', d, r, 2, col, 10 + i)
+    # poziome żerdzie
+    for j, y0 in enumerate((20, 84)):
+        yc = y0 + 1.5 * np.sin(XX * 2 * np.pi / N + j)
+        d = np.abs(YY - yc)
+        h, alb = stick(h, alb, 'h', d, 7.0, 6, (132, 104, 74), 40 + j)
+    return to_image(RR(h, alb, ao=0.11))
+
+def r2():
+    """Mur z nieregularnych kamieni (dużo drobnych i średnich), piaskowo-szary, chropowaty, zaprawa w głębi."""
+    rnd = np.random.default_rng(5)
+    pts = []
+    for gy in range(4):
+        for gx in range(4):
+            pts.append(((gx + 0.5 + rnd.uniform(-0.3, 0.3)) * N / 4 + (gy % 2) * N / 8,
+                        (gy + 0.5 + rnd.uniform(-0.25, 0.25)) * N / 4))
+    idx, f1, f2 = voronoi([(x % N, y % N) for x, y in pts])
+    e = (f2 - f1) / 2 - 1.5 * fbm(6, base=16)
+    stone = smoothstep(0.6, 4, e)
+    rough = fbm(7, base=8)
+    h = 9 * np.sqrt(stone) + 3.5 * rough * stone + 1.2 * fbm(8, base=32)
+    tones = rnd.uniform(0.82, 1.12, len(pts))
+    warm = rnd.uniform(-1, 1, len(pts))
+    alb = np.array([166, 154, 128]) * tones[idx][..., None]
+    alb[..., 0] += 10 * warm[idx]
+    alb[..., 2] -= 10 * warm[idx]
+    alb *= (0.8 + 0.35 * rough)[..., None]
+    mortar = np.array([132, 122, 100]) * (0.8 + 0.3 * fbm(9, base=16))[..., None]
+    alb = mix(mortar, alb, stone)
+    return to_image(RR(h, alb, spec=0.05, ao=0.1))
+
+def corrugated(seed, rust_amt, base_grey, period=12):
+    wave = np.sin(XX * 2 * np.pi / period)
+    h = 2.4 * wave + 1.0 * (fbm(seed, base=3) - 0.5) * 3
+    # dwa arkusze na zakładkę: górny wchodzi na dolny na wysokości 70
+    lower = YY > 70
+    h = np.where(lower, h, h + 2.0)
+    seam = np.abs(YY - 70) < 1.2
+    rust = np.clip(fbm(seed + 1, base=3) * 1.4 - 0.7 + rust_amt, 0, 1)
+    streak = fbm(seed + 2, base=2, sx=8, sy=1)
+    rust = np.clip(rust + 0.5 * (streak - 0.4), 0, 1)
+    grey = np.array(base_grey) * (0.85 + 0.25 * fbm(seed + 3, base=8))[..., None]
+    rust_col = mix(np.array([150, 74, 34]), np.array([96, 52, 30]), fbm(seed + 4, base=8))
+    alb = mix(grey, rust_col, rust)
+    alb = np.where(seam[..., None], alb * 0.45, alb)
+    # gwoździe na zakładce i u góry
+    for y in (74, 6):
+        for x in range(6, N, 24):
+            dh, m = dome(x, y, 2.2, 1.8)
+            h = np.where(m, h + dh + 2, h)
+            alb = np.where(m[..., None], np.array([70, 62, 56]), alb)
+    return h, alb, rust
+
+def r3():
+    """Zardzewiała blacha falista, pionowe fale, dwa arkusze na zakładkę, rdza z prześwitami szarego metalu."""
+    h, alb, rust = corrugated(20, 0.75, (150, 150, 146))
+    return to_image(RR(h, alb, metal=(1 - rust) * 0.8, spec=0.3))
+
+def r4():
+    """Stal spawana z arkuszy różnej wielkości, szara z lekkim nalotem, grube spawy i nity na łączeniach."""
+    plates = [(0, 0, 70, 52), (70, 0, 128, 52), (0, 52, 40, 128), (40, 52, 100, 128), (100, 52, 128, 128)]
+    sx, sy = 14, 20
+    X = (XX - sx) % N
+    Y = (YY - sy) % N
+    idx = np.zeros((N, N), int)
+    for k, (x0, y0, x1, y1) in enumerate(plates):
+        idx[(X >= x0) & (X < x1) & (Y >= y0) & (Y < y1)] = k
+    seam = (np.roll(idx, 1, 0) != idx) | (np.roll(idx, 1, 1) != idx)
+    near = seam | np.roll(seam, 1, 0) | np.roll(seam, -1, 0) | np.roll(seam, 1, 1) | np.roll(seam, -1, 1)
+    h = 1.0 * idx % 2 + 2.0 * (fbm(30, base=4) - 0.5) + 0.4 * fbm(31, base=16)
+    h = np.where(near, h + 2.4 + np.sin((XX + YY) * 1.4), h)
+    tones = np.array([1.0, 0.92, 1.06, 0.96, 1.02])
+    alb = np.array([128, 130, 128]) * tones[idx][..., None] * (0.85 + 0.25 * fbm(32, base=8))[..., None]
+    rust = np.clip(fbm(33, base=4) * 1.5 - 0.85, 0, 1)
+    alb = mix(alb, np.array([128, 74, 40]), rust * 0.8)
+    alb = np.where(near[..., None], np.array([84, 78, 72]), alb)
+    for k, (x0, y0, x1, y1) in enumerate(plates):
+        for x in np.arange(x0 + 8, x1 - 4, 16):
+            for y in (y0 + 6, y1 - 6):
+                dh, m = dome((x + sx) % N, (y + sy) % N, 2.8, 2.4)
+                h = np.where(m, h + dh, h)
+                alb = np.where(m[..., None], np.array([150, 150, 148]), alb)
+    return to_image(RR(h, alb, metal=(1 - rust) * 0.85, spec=0.35, gloss=22))
+
+def r5():
+    """Ciężki pancerz: gładka szaro-beżowa płyta malowana, gruby pas u góry z wycięciami, właz z uchwytem
+    w środku, rzędy nitów, rdzawy pas u dołu."""
+    h = 0.6 * fbm(40, base=6)
+    paint = np.array([136, 130, 120]) * (0.9 + 0.14 * fbm(41, base=4))[..., None]
+    alb = paint.copy()
+    # górny pas z wycięciami
+    band = (YY > 6) & (YY < 24)
+    teeth = band & ((XX % 32) > 10) & ((XX % 32) < 22) & (YY < 13)
+    h = np.where(band & ~teeth, h + 4, h)
+    alb = np.where(band[..., None], alb * 0.92, alb)
+    alb = np.where(teeth[..., None], np.array([40, 38, 36]), alb)
+    # środkowy pas poziomy
+    mid = np.abs(YY - 64) < 3
+    h = np.where(mid, h - 1.5, h)
+    alb = np.where(mid[..., None], alb * 0.6, alb)
+    # właz
+    hx, hy = np.abs(XX - 64), np.abs(YY - 72)
+    hatch_e = np.minimum(18 - hx, 12 - hy)
+    hatch = hatch_e > 0
+    h = np.where(hatch, h + 1.5 * np.clip(hatch_e, 0, 2), h)
+    handle = (np.abs(YY - 72) < 2.5) & (np.abs(XX - 64) < 8)
+    h = np.where(handle, h + 4, h)
+    alb = np.where(handle[..., None], np.array([60, 58, 54]), alb)
+    # dolny pas rdzawy
+    low = YY > 100
+    rust = np.clip(fbm(42, base=4) * 1.3 - 0.35, 0, 1) * low
+    alb = mix(alb, np.array([130, 70, 38]), rust * 0.9)
+    alb = np.where((np.abs(YY - 100) < 1.2)[..., None], alb * 0.5, alb)
+    # zacieki i zabrudzenia
+    dirt = fbm(43, base=2, sx=6, sy=1)
+    alb *= (0.88 + 0.18 * dirt)[..., None]
+    # nity
+    for y in (30, 94, 110, 122):
+        for x in range(8, N, 16):
+            dh, m = dome(x, y, 2.6, 2.2)
+            h = np.where(m, h + dh, h)
+            alb = np.where(m[..., None], alb * 1.15, alb)
+    return to_image(RR(h, alb, metal=0.35, spec=0.25, gloss=20))
+
+
+TEXTURES = {'p1': r1, 'p2': r2, 'p3': r3, 'p4': r4, 'p5': r5}
 

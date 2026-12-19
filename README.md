@@ -630,7 +630,7 @@ Zakres U+EC00–U+EC1F jest zarezerwowany na plakietki. Nowa ranga: wpis w `RANG
 
 `zrodla/gen_bloki_bazowe.py` (wołany z `build_pack.py` i `buduj_1_21_11.py`; sam z siebie łata podane zipy) dodaje:
 - `assets/minecraft/blockstates/mushroom_stem.json`: trzon grzyba z układem ścian 1–5 (bity: góra 1, dół 2, północ 4, południe 8, wschód 16, zachód 32) to bloki bazowe `axon:block/blok_p1` … `blok_p5`. Pozostałe układy wyglądają jak w vanilli (strona z bitem to kora trzonu, bez bitu wnętrze grzyba, modele `axon:block/trzon/<maska>`), więc naturalne trzony się nie zmieniają.
-- tekstury 32×32 `axon:block/blok_bazowy/p1` … `p5` (`zrodla/tekstury_bloki_bazowe.py`, numpy: render 128×128 z mapy wysokości z oświetleniem i połyskiem metalu, zmniejszony do 32×32): styl średni (deski z okuciami, obite ciosy, blacha z nitami i rdzą, stal z żebrem, płyta pancerna z nakładką i pasem ostrzegawczym); w pliku zostają też wcześniejsze wersje,
+- tekstury 32×32 `axon:block/blok_bazowy/p1` … `p5` (`zrodla/tekstury_bloki_bazowe.py`, numpy: render 128×128 z mapy wysokości z oświetleniem i połyskiem metalu, zmniejszony do 32×32): styl surowy (szkielet z gałęzi, mur z polnego kamienia, zardzewiała blacha falista, spawana stal z nitami, ciężki pancerz z włazem); w pliku zostają też wcześniejsze wersje,
 - przedmioty `axon:blok_p1` … `axon:blok_p5` i `axon:mlotek_budowlany` (model 3D młotka) dla komponentu `item_model` (AxonPlot `base-blocks.tiers.<n>.item-model` i `base-blocks.hammer.item-model`).
 
 Podgląd: `python3 zrodla/gen_bloki_bazowe.py --podglad` → `podglady/bloki-bazowe.png`.
