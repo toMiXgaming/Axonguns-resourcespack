@@ -194,6 +194,40 @@ def tex_mlotek():
 
 
 from tekstury_bloki_bazowe import TEXTURES   # 32×32, numpy (tekstury_bloki_bazowe.py)
+from tekstury_drzwi_bazowe import DOORS, icon as door_icon   # drzwi P2–P5, dwie połówki 32×32
+
+# Nośniki półbloków i drzwi bazowych (AxonPlot BaseBlockManager.SLAB_CARRIERS / DOOR_CARRIERS).
+# Gracz nie zrobi ich zwykłą recepturą (allowed-recipes.yml w AxonItems), a woskowanie i zdrapywanie
+# na częściach bazowych blokuje AxonPlot, więc w świecie zawsze wyglądają jak poziom.
+SLAB_CARRIERS = {'p1': 'petrified_oak_slab', 'p2': 'waxed_cut_copper_slab', 'p3': 'waxed_exposed_cut_copper_slab',
+                 'p4': 'waxed_weathered_cut_copper_slab', 'p5': 'waxed_oxidized_cut_copper_slab'}
+DOOR_CARRIERS = {'p2': 'waxed_copper_door', 'p3': 'waxed_exposed_copper_door',
+                 'p4': 'waxed_weathered_copper_door', 'p5': 'waxed_oxidized_copper_door'}
+DOOR_Y = {'east': 0, 'south': 90, 'west': 180, 'north': 270}
+
+
+def slab_blockstate(name):
+    return {'variants': {
+        'type=bottom': {'model': 'axon:block/polblok_' + name},
+        'type=top': {'model': 'axon:block/polblok_%s_top' % name},
+        'type=double': {'model': 'axon:block/blok_' + name},
+    }}
+
+
+def door_blockstate(name):
+    """Jak vanilla: obrót według kierunku, otwarte drzwi z zawiasem z lewej +90°, z prawej +270°."""
+    variants = {}
+    for facing, y0 in DOOR_Y.items():
+        for half, part in (('lower', 'bottom'), ('upper', 'top')):
+            for hinge in ('left', 'right'):
+                for is_open in (False, True):
+                    model = 'axon:block/drzwi_%s_%s_%s%s' % (name, part, hinge, '_open' if is_open else '')
+                    y = (y0 + ((90 if hinge == 'left' else 270) if is_open else 0)) % 360
+                    v = {'model': model}
+                    if y:
+                        v['y'] = y
+                    variants['facing=%s,half=%s,hinge=%s,open=%s' % (facing, half, hinge, str(is_open).lower())] = v
+    return {'variants': variants}
 
 
 # ------------------------------------------------------------------ modele
@@ -276,6 +310,30 @@ def pliki():
             {'parent': 'minecraft:block/cube_all', 'textures': {'all': 'axon:block/blok_bazowy/' + name}})
         files['assets/axon/items/blok_%s.json' % name] = j(
             {'model': {'type': 'minecraft:model', 'model': 'axon:block/blok_' + name}})
+    for name, carrier in SLAB_CARRIERS.items():
+        tex = 'axon:block/blok_bazowy/' + name
+        t = {'bottom': tex, 'top': tex, 'side': tex}
+        files['assets/minecraft/blockstates/%s.json' % carrier] = j(slab_blockstate(name))
+        files['assets/axon/models/block/polblok_%s.json' % name] = j({'parent': 'minecraft:block/slab', 'textures': t})
+        files['assets/axon/models/block/polblok_%s_top.json' % name] = j({'parent': 'minecraft:block/slab_top', 'textures': t})
+        files['assets/axon/items/polblok_%s.json' % name] = j(
+            {'model': {'type': 'minecraft:model', 'model': 'axon:block/polblok_' + name}})
+    for name, carrier in DOOR_CARRIERS.items():
+        top, bottom = DOORS[name]()
+        files['assets/axon/textures/block/drzwi_bazowe/%s_top.png' % name] = png(top)
+        files['assets/axon/textures/block/drzwi_bazowe/%s_bottom.png' % name] = png(bottom)
+        files['assets/axon/textures/item/drzwi_%s.png' % name] = png(door_icon(top, bottom))
+        files['assets/minecraft/blockstates/%s.json' % carrier] = j(door_blockstate(name))
+        t = {'top': 'axon:block/drzwi_bazowe/%s_top' % name, 'bottom': 'axon:block/drzwi_bazowe/%s_bottom' % name}
+        for part in ('bottom', 'top'):
+            for hinge in ('left', 'right'):
+                for suffix in ('', '_open'):
+                    files['assets/axon/models/block/drzwi_%s_%s_%s%s.json' % (name, part, hinge, suffix)] = j(
+                        {'parent': 'minecraft:block/door_%s_%s%s' % (part, hinge, suffix), 'textures': t})
+        files['assets/axon/models/item/drzwi_%s.json' % name] = j(
+            {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'axon:item/drzwi_' + name}})
+        files['assets/axon/items/drzwi_%s.json' % name] = j(
+            {'model': {'type': 'minecraft:model', 'model': 'axon:item/drzwi_' + name}})
     files['assets/axon/textures/item/mlotek_budowlany.png'] = png(tex_mlotek())
     files['assets/axon/models/item/mlotek_budowlany.json'] = j(hammer_model())
     files['assets/axon/items/mlotek_budowlany.json'] = j(
