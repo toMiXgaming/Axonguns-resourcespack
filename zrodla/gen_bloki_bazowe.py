@@ -1,0 +1,407 @@
+#!/usr/bin/env python3
+"""Bloki bazowe AxonPlot (P1–P5) i Młotek budowlany.
+
+W świecie blok bazowy to trzon grzyba (`minecraft:mushroom_stem`) z umówionym układem ścian
+(`base-blocks.tiers.<n>.state` w AxonPlot: bity góra 1, dół 2, północ 4, południe 8, wschód 16, zachód 32).
+Poziomy mają stany 1–5, naturalne trzony mają 15 (pień grzyba) i 63, a gracz nigdy nie zrobi innego układu,
+bo AxonPlot pilnuje aktualizacji od sąsiadów.
+
+Skrypt robi:
+- `assets/minecraft/blockstates/mushroom_stem.json` z wariantami dla wszystkich 64 układów: stany 1–5 to
+  `axon:block/blok_p1` … `blok_p5`, pozostałe wyglądają jak w vanilli (strona `true` = kora trzonu,
+  `false` = wnętrze grzyba), zrobione jednym modelem na układ (`axon:block/trzon/<maska>`),
+- tekstury 16×16 każdego poziomu (`axon:block/blok_bazowy/p1` …) i modele bloków,
+- definicje przedmiotów `axon:blok_p1` … `axon:blok_p5` (komponent `item_model`, AxonPlot
+  `base-blocks.tiers.<n>.item-model`) i `axon:mlotek_budowlany` (model 3D młotka),
+- podgląd `podglady/bloki-bazowe.png`.
+
+Użycie: python3 zrodla/gen_bloki_bazowe.py plik.zip [...]  (build_pack.py i buduj_1_21_11.py wołają `patch`).
+"""
+import io
+import json
+import os
+import random
+import sys
+import zipfile
+
+from PIL import Image, ImageDraw
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+
+# kolejność bitów jak w AxonPlot (BaseBlockManager.applyState)
+FACES = ['up', 'down', 'north', 'south', 'east', 'west']
+TIERS = {1: 'p1', 2: 'p2', 3: 'p3', 4: 'p4', 5: 'p5'}
+
+
+# ------------------------------------------------------------------ tekstury
+
+def _noise(img, rnd, amount):
+    px = img.load()
+    w, h = img.size
+    for y in range(h):
+        for x in range(w):
+            r, g, b, a = px[x, y]
+            d = rnd.randint(-amount, amount)
+            px[x, y] = (max(0, min(255, r + d)), max(0, min(255, g + d)), max(0, min(255, b + d)), a)
+
+
+def _frame(d, light, dark):
+    """Ramka 1 px: jasna góra/lewo, ciemny dół/prawo (wypukła krawędź bloku)."""
+    d.line([(0, 0), (15, 0)], fill=light)
+    d.line([(0, 0), (0, 15)], fill=light)
+    d.line([(0, 15), (15, 15)], fill=dark)
+    d.line([(15, 0), (15, 15)], fill=dark)
+
+
+def _rivet(px, x, y, top, shadow):
+    px[x, y] = top
+    px[x + 1, y + 1] = shadow
+
+
+def tex_p1():
+    """Szkielet drewniany: deski poziome w grubej ramie z belek i ukośnym zastrzałem."""
+    rnd = random.Random(1)
+    img = Image.new('RGBA', (16, 16), (150, 108, 62, 255))
+    d = ImageDraw.Draw(img)
+    for y in (4, 8, 12):
+        d.line([(0, y), (15, y)], fill=(104, 72, 38, 255))
+    for x, y0 in ((5, 0), (11, 4), (3, 8), (9, 12)):
+        d.line([(x, y0 + 1), (x, y0 + 3)], fill=(118, 82, 44, 255))
+    _noise(img, rnd, 8)
+    d = ImageDraw.Draw(img)
+    beam, beam_d = (92, 60, 30, 255), (66, 42, 20, 255)
+    d.rectangle([0, 0, 15, 1], fill=beam)
+    d.rectangle([0, 14, 15, 15], fill=beam_d)
+    d.rectangle([0, 0, 1, 15], fill=beam)
+    d.rectangle([14, 0, 15, 15], fill=beam_d)
+    for i in range(2, 14):            # zastrzał z lewego dołu do prawej góry
+        d.point((i, 15 - i), fill=beam)
+        d.point((i + 1, 15 - i), fill=beam_d)
+    px = img.load()
+    for x, y in ((2, 2), (12, 2), (2, 12), (12, 12)):
+        _rivet(px, x, y, (60, 60, 64, 255), (30, 30, 32, 255))
+    return img
+
+
+def tex_p2():
+    """Kamień ciosany: duże ciosy w przesuniętym układzie, jasne fugi, ramka."""
+    rnd = random.Random(2)
+    img = Image.new('RGBA', (16, 16), (128, 128, 128, 255))
+    d = ImageDraw.Draw(img)
+    rows = [(1, 5, 0), (6, 10, 4), (11, 14, 0)]
+    for y0, y1, off in rows:
+        x = 1 - off
+        while x < 15:
+            w = 7
+            tone = rnd.randint(112, 140)
+            d.rectangle([max(1, x), y0, min(14, x + w - 1), y1], fill=(tone, tone, tone + 2, 255))
+            d.line([(max(1, x), y0), (min(14, x + w - 1), y0)], fill=(tone + 18, tone + 18, tone + 20, 255))
+            d.line([(min(14, x + w - 1), y0), (min(14, x + w - 1), y1)], fill=(tone - 30, tone - 30, tone - 28, 255))
+            x += w + 1
+    _noise(img, rnd, 6)
+    d = ImageDraw.Draw(img)
+    _frame(d, (176, 176, 178, 255), (70, 70, 72, 255))
+    return img
+
+
+def tex_p3():
+    """Blacha: pionowe przetłoczenia, nity w rogach, lekkie zacieki rdzy."""
+    rnd = random.Random(3)
+    img = Image.new('RGBA', (16, 16), (168, 172, 176, 255))
+    px = img.load()
+    for x in range(16):
+        k = x % 4
+        tone = (196, 184, 160, 140)[k]
+        for y in range(16):
+            px[x, y] = (tone, tone + 3, tone + 7, 255)
+    for x in (3, 9, 13):             # zacieki rdzy pod nitami
+        for y in range(3, 3 + rnd.randint(2, 6)):
+            r, g, b, a = px[x, y]
+            px[x, y] = (min(255, r + 10), g - 18, b - 40, 255)
+    _noise(img, rnd, 5)
+    d = ImageDraw.Draw(img)
+    _frame(d, (220, 224, 228, 255), (96, 98, 104, 255))
+    px = img.load()
+    for x, y in ((2, 2), (12, 2), (2, 12), (12, 12), (7, 2), (7, 12)):
+        _rivet(px, x, y, (230, 232, 236, 255), (86, 88, 92, 255))
+    return img
+
+
+def tex_p4():
+    """Stal zbrojona: ciemna płyta z grubym krzyżem z płaskowników i śrubami, chłodny odcień."""
+    rnd = random.Random(4)
+    img = Image.new('RGBA', (16, 16), (74, 82, 94, 255))
+    _noise(img, rnd, 6)
+    d = ImageDraw.Draw(img)
+    strap, strap_l, strap_d = (112, 122, 136, 255), (146, 156, 170, 255), (44, 50, 58, 255)
+    d.rectangle([6, 0, 9, 15], fill=strap)
+    d.rectangle([0, 6, 15, 9], fill=strap)
+    d.line([(6, 0), (6, 15)], fill=strap_l)
+    d.line([(0, 6), (15, 6)], fill=strap_l)
+    d.line([(9, 0), (9, 15)], fill=strap_d)
+    d.line([(0, 9), (15, 9)], fill=strap_d)
+    d.rectangle([0, 0, 15, 1], fill=strap)
+    d.rectangle([0, 14, 15, 15], fill=strap_d)
+    d.rectangle([0, 0, 1, 15], fill=strap)
+    d.rectangle([14, 0, 15, 15], fill=strap_d)
+    d.line([(0, 0), (15, 0)], fill=strap_l)
+    d.line([(0, 0), (0, 15)], fill=strap_l)
+    px = img.load()
+    for x, y in ((3, 3), (11, 3), (3, 11), (11, 11), (7, 7)):
+        _rivet(px, x, y, (190, 198, 210, 255), (30, 34, 40, 255))
+    return img
+
+
+def tex_p5():
+    """Pancerz wojskowy: grafitowe płyty z żółto-czarnym pasem ostrzegawczym na brzegu."""
+    rnd = random.Random(5)
+    img = Image.new('RGBA', (16, 16), (52, 56, 50, 255))
+    d = ImageDraw.Draw(img)
+    d.rectangle([3, 3, 7, 7], fill=(64, 70, 60, 255))
+    d.rectangle([8, 3, 12, 7], fill=(58, 64, 55, 255))
+    d.rectangle([3, 8, 7, 12], fill=(58, 64, 55, 255))
+    d.rectangle([8, 8, 12, 12], fill=(64, 70, 60, 255))
+    for x0, y0 in ((3, 3), (8, 3), (3, 8), (8, 8)):
+        d.line([(x0, y0), (x0 + 4, y0)], fill=(92, 98, 86, 255))
+        d.line([(x0 + 4, y0), (x0 + 4, y0 + 4)], fill=(32, 34, 30, 255))
+    _noise(img, rnd, 4)
+    px = img.load()
+    yellow, black = (232, 184, 32, 255), (28, 28, 26, 255)
+    for y in range(16):
+        for x in range(16):
+            if x < 2 or y < 2 or x > 13 or y > 13:
+                px[x, y] = yellow if ((x + y) // 2) % 2 == 0 else black
+    for x, y in ((4, 4), (10, 4), (4, 10), (10, 10)):
+        px[x, y] = (150, 156, 144, 255)
+    return img
+
+
+def tex_mlotek():
+    """Tekstura młotka 16×16: trzonek (drewno) w górnej połowie, obuch (stal) w dolnej."""
+    rnd = random.Random(6)
+    img = Image.new('RGBA', (16, 16), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, 15, 7], fill=(132, 92, 52, 255))
+    for x in range(0, 16, 3):
+        d.line([(x, 0), (x, 7)], fill=(112, 76, 40, 255))
+    d.rectangle([0, 8, 15, 15], fill=(120, 124, 130, 255))
+    d.line([(0, 8), (15, 8)], fill=(170, 174, 180, 255))
+    d.line([(0, 15), (15, 15)], fill=(70, 72, 76, 255))
+    d.rectangle([0, 12, 15, 13], fill=(232, 184, 32, 255))   # żółta opaska na obuchu
+    _noise(img, rnd, 6)
+    return img
+
+
+from tekstury_bloki_bazowe import TEXTURES   # 32×32, numpy (tekstury_bloki_bazowe.py)
+from tekstury_drzwi_bazowe import DOORS, icon as door_icon   # drzwi P2–P5, dwie połówki 32×32
+
+# Nośniki półbloków i drzwi bazowych (AxonPlot BaseBlockManager.SLAB_CARRIERS / DOOR_CARRIERS).
+# Gracz nie zrobi ich zwykłą recepturą (allowed-recipes.yml w AxonItems), a woskowanie i zdrapywanie
+# na częściach bazowych blokuje AxonPlot, więc w świecie zawsze wyglądają jak poziom.
+SLAB_CARRIERS = {'p1': 'petrified_oak_slab', 'p2': 'waxed_cut_copper_slab', 'p3': 'waxed_exposed_cut_copper_slab',
+                 'p4': 'waxed_weathered_cut_copper_slab', 'p5': 'waxed_oxidized_cut_copper_slab'}
+DOOR_CARRIERS = {'p2': 'waxed_copper_door', 'p3': 'waxed_exposed_copper_door',
+                 'p4': 'waxed_weathered_copper_door', 'p5': 'waxed_oxidized_copper_door'}
+DOOR_Y = {'east': 0, 'south': 90, 'west': 180, 'north': 270}
+
+
+def slab_blockstate(name):
+    return {'variants': {
+        'type=bottom': {'model': 'axon:block/polblok_' + name},
+        'type=top': {'model': 'axon:block/polblok_%s_top' % name},
+        'type=double': {'model': 'axon:block/blok_' + name},
+    }}
+
+
+def door_blockstate(name):
+    """Jak vanilla: obrót według kierunku, otwarte drzwi z zawiasem z lewej +90°, z prawej +270°."""
+    variants = {}
+    for facing, y0 in DOOR_Y.items():
+        for half, part in (('lower', 'bottom'), ('upper', 'top')):
+            for hinge in ('left', 'right'):
+                for is_open in (False, True):
+                    model = 'axon:block/drzwi_%s_%s_%s%s' % (name, part, hinge, '_open' if is_open else '')
+                    y = (y0 + ((90 if hinge == 'left' else 270) if is_open else 0)) % 360
+                    v = {'model': model}
+                    if y:
+                        v['y'] = y
+                    variants['facing=%s,half=%s,hinge=%s,open=%s' % (facing, half, hinge, str(is_open).lower())] = v
+    return {'variants': variants}
+
+
+# ------------------------------------------------------------------ modele
+
+def png(img):
+    b = io.BytesIO()
+    img.save(b, 'PNG')
+    return b.getvalue()
+
+
+def j(obj):
+    return (json.dumps(obj, indent=1, ensure_ascii=False) + '\n').encode()
+
+
+def stem_model(mask):
+    """Trzon grzyba z danym układem: strona z bitem = kora trzonu, bez bitu = wnętrze grzyba."""
+    faces = {}
+    for i, f in enumerate(FACES):
+        tex = '#stem' if mask & (1 << i) else '#inside'
+        faces[f] = {'uv': [0, 0, 16, 16], 'texture': tex, 'cullface': f}
+    return {
+        'parent': 'minecraft:block/block',
+        'textures': {'particle': 'minecraft:block/mushroom_stem', 'stem': 'minecraft:block/mushroom_stem',
+                     'inside': 'minecraft:block/mushroom_block_inside'},
+        'elements': [{'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': faces}],
+    }
+
+
+def variant_key(mask):
+    return ','.join('%s=%s' % (f, 'true' if mask & (1 << i) else 'false') for i, f in enumerate(FACES))
+
+
+def blockstate():
+    variants = {}
+    for mask in range(64):
+        if mask in TIERS:
+            variants[variant_key(mask)] = {'model': 'axon:block/blok_' + TIERS[mask]}
+        elif mask == 63:
+            variants[variant_key(mask)] = {'model': 'minecraft:block/mushroom_stem'}
+        else:
+            variants[variant_key(mask)] = {'model': 'axon:block/trzon/%d' % mask}
+    return {'variants': variants}
+
+
+def hammer_model():
+    t = '#t'
+    def box(fr, to, v0, v1):
+        uv = [0, v0, 16, v1]
+        return {'from': fr, 'to': to,
+                'faces': {f: {'uv': uv, 'texture': t} for f in FACES}}
+    return {
+        'textures': {'t': 'axon:item/mlotek_budowlany', 'particle': 'axon:item/mlotek_budowlany'},
+        'elements': [
+            box([7, 0, 7], [9, 12, 9], 0, 8),          # trzonek
+            box([3.5, 11, 6], [12.5, 15, 10], 8, 16),  # obuch
+            box([12.5, 11.5, 6.5], [14, 14.5, 9.5], 8, 12),  # ściana obucha
+            box([2, 12, 7], [3.5, 14, 9], 8, 12),      # pazur
+        ],
+        'display': {
+            'thirdperson_righthand': {'rotation': [0, 90, 0], 'translation': [0, 3, 1], 'scale': [0.85, 0.85, 0.85]},
+            'thirdperson_lefthand': {'rotation': [0, 90, 0], 'translation': [0, 3, 1], 'scale': [0.85, 0.85, 0.85]},
+            'firstperson_righthand': {'rotation': [0, 90, 15], 'translation': [1.5, 3, 1], 'scale': [0.7, 0.7, 0.7]},
+            'firstperson_lefthand': {'rotation': [0, 90, 15], 'translation': [1.5, 3, 1], 'scale': [0.7, 0.7, 0.7]},
+            'gui': {'rotation': [0, 0, -45], 'translation': [0, 0, 0], 'scale': [0.9, 0.9, 0.9]},
+            'ground': {'translation': [0, 2, 0], 'scale': [0.5, 0.5, 0.5]},
+            'fixed': {'rotation': [0, 0, -45], 'scale': [0.9, 0.9, 0.9]},
+        },
+    }
+
+
+def pliki():
+    files = {'assets/minecraft/blockstates/mushroom_stem.json': j(blockstate())}
+    for mask in range(64):
+        if mask in TIERS or mask == 63:
+            continue
+        files['assets/axon/models/block/trzon/%d.json' % mask] = j(stem_model(mask))
+    for name, fn in TEXTURES.items():
+        files['assets/axon/textures/block/blok_bazowy/%s.png' % name] = png(fn())
+        files['assets/axon/models/block/blok_%s.json' % name] = j(
+            {'parent': 'minecraft:block/cube_all', 'textures': {'all': 'axon:block/blok_bazowy/' + name}})
+        files['assets/axon/items/blok_%s.json' % name] = j(
+            {'model': {'type': 'minecraft:model', 'model': 'axon:block/blok_' + name}})
+    for name, carrier in SLAB_CARRIERS.items():
+        tex = 'axon:block/blok_bazowy/' + name
+        t = {'bottom': tex, 'top': tex, 'side': tex}
+        files['assets/minecraft/blockstates/%s.json' % carrier] = j(slab_blockstate(name))
+        files['assets/axon/models/block/polblok_%s.json' % name] = j({'parent': 'minecraft:block/slab', 'textures': t})
+        files['assets/axon/models/block/polblok_%s_top.json' % name] = j({'parent': 'minecraft:block/slab_top', 'textures': t})
+        files['assets/axon/items/polblok_%s.json' % name] = j(
+            {'model': {'type': 'minecraft:model', 'model': 'axon:block/polblok_' + name}})
+    for name, carrier in DOOR_CARRIERS.items():
+        top, bottom = DOORS[name]()
+        files['assets/axon/textures/block/drzwi_bazowe/%s_top.png' % name] = png(top)
+        files['assets/axon/textures/block/drzwi_bazowe/%s_bottom.png' % name] = png(bottom)
+        files['assets/axon/textures/item/drzwi_%s.png' % name] = png(door_icon(top, bottom))
+        files['assets/minecraft/blockstates/%s.json' % carrier] = j(door_blockstate(name))
+        t = {'top': 'axon:block/drzwi_bazowe/%s_top' % name, 'bottom': 'axon:block/drzwi_bazowe/%s_bottom' % name}
+        for part in ('bottom', 'top'):
+            for hinge in ('left', 'right'):
+                for suffix in ('', '_open'):
+                    files['assets/axon/models/block/drzwi_%s_%s_%s%s.json' % (name, part, hinge, suffix)] = j(
+                        {'parent': 'minecraft:block/door_%s_%s%s' % (part, hinge, suffix), 'textures': t})
+        files['assets/axon/models/item/drzwi_%s.json' % name] = j(
+            {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'axon:item/drzwi_' + name}})
+        files['assets/axon/items/drzwi_%s.json' % name] = j(
+            {'model': {'type': 'minecraft:model', 'model': 'axon:item/drzwi_' + name}})
+    files['assets/axon/textures/item/mlotek_budowlany.png'] = png(tex_mlotek())
+    files['assets/axon/models/item/mlotek_budowlany.json'] = j(hammer_model())
+    files['assets/axon/items/mlotek_budowlany.json'] = j(
+        {'model': {'type': 'minecraft:model', 'model': 'axon:item/mlotek_budowlany'}})
+    return files
+
+
+def patch(path):
+    files = pliki()
+    tmp = path + '.tmp'
+    with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as zout:
+        for i in zin.infolist():
+            if i.filename not in files and not i.filename.startswith('assets/axon/models/block/trzon/'):
+                zout.writestr(i, zin.read(i.filename))
+        for fn, data in sorted(files.items()):
+            zi = zipfile.ZipInfo(fn, date_time=(2026, 12, 18, 0, 0, 0))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            zi.external_attr = 0o644 << 16
+            zout.writestr(zi, data)
+    os.replace(tmp, path)
+    print('gen_bloki_bazowe: %s, %d plików' % (os.path.basename(path), len(files)))
+
+
+def _iso_cube(tex, size):
+    """Kostka w rzucie izometrycznym (góra, lewa i prawa ściana z cieniowaniem jak w grze)."""
+    t = tex.resize((size, size), Image.NEAREST)
+    h = size // 2
+    out = Image.new('RGBA', (2 * size, 2 * size), (0, 0, 0, 0))
+
+    def shade(img, k):
+        px = img.copy()
+        r, g, b, a = px.split()
+        r, g, b = (c.point(lambda v: int(v * k)) for c in (r, g, b))
+        return Image.merge('RGBA', (r, g, b, a))
+
+    # lewa ściana: x' = x, y' = y + x/2
+    left = shade(t, 0.8).transform((size, size + h), Image.AFFINE, (1, 0, 0, -0.5, 1, 0), Image.NEAREST)
+    out.alpha_composite(left, (0, h))
+    # prawa ściana: x' = x, y' = y - x/2 + h
+    right = shade(t, 0.62).transform((size, size + h), Image.AFFINE, (1, 0, 0, 0.5, 1, -h), Image.NEAREST)
+    out.alpha_composite(right, (size, h))
+    # góra: romb
+    top = t.rotate(45, expand=True, resample=Image.NEAREST).resize((2 * size, size), Image.NEAREST)
+    out.alpha_composite(top, (0, 0))
+    return out
+
+
+def podglad(path):
+    """Podgląd: każdy poziom jako kostka (rzut izometryczny) i ściana 3×3, żeby było widać kafelkowanie."""
+    names = ('p1', 'p2', 'p3', 'p4', 'p5')
+    size = 96
+    wall = 3 * 64
+    cell = max(2 * size, wall) + 24
+    img = Image.new('RGBA', (len(names) * cell + 24, 2 * size + wall + 56), (36, 38, 44, 255))
+    for i, n in enumerate(names):
+        t = TEXTURES[n]()
+        x = 24 + i * cell
+        img.alpha_composite(_iso_cube(t, size), (x + (cell - 24 - 2 * size) // 2, 16))
+        tile = t.resize((64, 64), Image.NEAREST)
+        for gy in range(3):
+            for gx in range(3):
+                img.alpha_composite(tile, (x + (cell - 24 - wall) // 2 + gx * 64, 2 * size + 40 + gy * 64))
+    img.convert('RGB').save(path)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == '--podglad':
+        podglad(os.path.join(ROOT, 'podglady', 'bloki-bazowe.png'))
+    else:
+        for p in sys.argv[1:]:
+            patch(p)
