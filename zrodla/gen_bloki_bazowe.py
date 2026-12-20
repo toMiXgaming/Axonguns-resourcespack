@@ -370,6 +370,120 @@ def pliki():
     files['assets/axon/models/item/mlotek_budowlany.json'] = j(hammer_model())
     files['assets/axon/items/mlotek_budowlany.json'] = j(
         {'model': {'type': 'minecraft:model', 'model': 'axon:item/mlotek_budowlany'}})
+    files.update(hud_files())
+    return files
+
+
+# ------------------------------------------------------------------ pasek narzędzi (plan, młotek)
+# Czcionka axon:narzedzia_hud dla ToolHud w AxonPlot: panel jak okienko amunicji przy broni.
+HUD_SPACE_ZERO = 0xE200
+HUD_SPACE_RANGE = 512
+HUD_H = 24
+HUD_ASCENT = 15
+
+
+def _hud_mark(img, x, row_top):
+    """Piksel z alfą 1 w ostatniej kolumnie: stały advance glifu (gra liczy go z najdalszej kolumny)."""
+    img.putpixel((x, row_top + HUD_H // 2), (0, 0, 0, 1))
+
+
+def _hud_layers(width):
+    """Trzy warstwy (ciało, nagłówek, akcent) dla kawałka panelu o danej szerokości.
+    kind: 'L' lewa krawędź, 'M' kafel, 'R' prawa krawędź."""
+    out = {}
+    for kind in ('L', 'M', 'R'):
+        full = Image.new('RGBA', (width * 2 if kind != 'M' else width, HUD_H), (0, 0, 0, 0))
+        rows = []
+        for layer in ('body', 'head', 'acc'):
+            img = Image.new('RGBA', full.size, (0, 0, 0, 0))
+            d = ImageDraw.Draw(img)
+            w = img.width
+            if layer in ('body', 'head'):
+                mask = Image.new('L', img.size, 0)
+                md = ImageDraw.Draw(mask)
+                if kind == 'M':
+                    md.rectangle((0, 0, w - 1, HUD_H - 1), fill=230)
+                else:
+                    md.rounded_rectangle((0, 0, w - 1, HUD_H - 1), radius=4, fill=230)
+                clip = Image.new('L', img.size, 0)
+                ImageDraw.Draw(clip).rectangle((0, 6, w - 1, HUD_H - 1) if layer == 'body' else (0, 0, w - 1, 5), fill=255)
+                from PIL import ImageChops
+                mask = ImageChops.multiply(mask, clip)
+                img.paste((255, 255, 255, 255), (0, 0), mask)
+            else:
+                if kind == 'M':
+                    d.line((0, 5, w - 1, 5), fill=(255, 255, 255, 204))
+                else:
+                    d.line((3, 5, w - 5, 5), fill=(255, 255, 255, 204))
+                    d.rectangle((1, 6, 2, 17), fill=(255, 255, 255, 255))
+            if kind == 'L':
+                img = img.crop((0, 0, width, HUD_H))
+            elif kind == 'R':
+                img = img.crop((width, 0, 2 * width, HUD_H))
+            rows.append(img)
+        out[kind] = rows
+    return out
+
+
+def _hud_icons():
+    img = Image.new('RGBA', (9, 9 * 4), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    W = (255, 255, 255, 255)
+    # młotek: obuch i trzonek
+    d.rectangle((1, 0, 7, 2), fill=W)
+    d.rectangle((3, 3, 5, 3), fill=W)
+    d.rectangle((4, 3, 4, 8), fill=W)
+    # plan: kartka z narożnikiem i kreskami
+    o = 9
+    d.rectangle((1, o, 7, o + 8), outline=W)
+    d.line((3, o + 3, 5, o + 3), fill=W)
+    d.line((3, o + 5, 5, o + 5), fill=W)
+    d.rectangle((2, o + 2, 2, o + 6), fill=W)
+    # ptaszek
+    o = 18
+    d.line((0, o + 4, 3, o + 7), fill=W)
+    d.line((3, o + 7, 8, o + 1), fill=W)
+    d.line((0, o + 5, 3, o + 8), fill=W)
+    # krzyżyk
+    o = 27
+    d.line((1, o + 1, 7, o + 7), fill=W, width=2)
+    d.line((7, o + 1, 1, o + 7), fill=W, width=2)
+    for r in range(4):
+        img.putpixel((8, r * 9 + 4), (0, 0, 0, 1)) if img.getpixel((8, r * 9 + 4))[3] == 0 else None
+    return img
+
+
+def hud_files():
+    files = {}
+    providers = [{'type': 'space', 'advances': {
+        chr(HUD_SPACE_ZERO + i): i for i in range(-HUD_SPACE_RANGE, HUD_SPACE_RANGE + 1)}}]
+    caps = _hud_layers(6)
+    tiles = _hud_layers(16)
+    cap_img = Image.new('RGBA', (6, HUD_H * 6), (0, 0, 0, 0))
+    order = [('L', 0), ('R', 0), ('L', 1), ('R', 1), ('L', 2), ('R', 2)]
+    for i, (k, layer) in enumerate(order):
+        cap_img.alpha_composite(caps[k][layer], (0, i * HUD_H))
+        _hud_mark(cap_img, 5, i * HUD_H) if cap_img.getpixel((5, i * HUD_H + HUD_H // 2))[3] == 0 else None
+    tile_img = Image.new('RGBA', (16, HUD_H * 3), (0, 0, 0, 0))
+    for layer in range(3):
+        tile_img.alpha_composite(tiles['M'][layer], (0, layer * HUD_H))
+        _hud_mark(tile_img, 15, layer * HUD_H) if tile_img.getpixel((15, layer * HUD_H + HUD_H // 2))[3] == 0 else None
+    # znaki: ciało L M R = E500..E502, nagłówek E503..E505, akcent E506..E508
+    files['assets/axon/textures/font/narzedzia_hud_krawedzie.png'] = png(cap_img)
+    files['assets/axon/textures/font/narzedzia_hud_kafle.png'] = png(tile_img)
+    providers.append({'type': 'bitmap', 'file': 'axon:font/narzedzia_hud_krawedzie.png', 'height': HUD_H,
+                      'ascent': HUD_ASCENT, 'chars': [chr(0xE500), chr(0xE502), chr(0xE503), chr(0xE505),
+                                                       chr(0xE506), chr(0xE508)]})
+    providers.append({'type': 'bitmap', 'file': 'axon:font/narzedzia_hud_kafle.png', 'height': HUD_H,
+                      'ascent': HUD_ASCENT, 'chars': [chr(0xE501), chr(0xE504), chr(0xE507)]})
+    div = Image.new('RGBA', (1, 10), (255, 255, 255, 255))
+    files['assets/axon/textures/font/narzedzia_hud_kreska.png'] = png(div)
+    providers.append({'type': 'bitmap', 'file': 'axon:font/narzedzia_hud_kreska.png', 'height': 10,
+                      'ascent': 8, 'chars': [chr(0xE509)]})
+    files['assets/axon/textures/font/narzedzia_hud_ikony.png'] = png(_hud_icons())
+    providers.append({'type': 'bitmap', 'file': 'axon:font/narzedzia_hud_ikony.png', 'height': 9,
+                      'ascent': 8, 'chars': [chr(0xE510), chr(0xE511), chr(0xE512), chr(0xE513)]})
+    files['assets/axon/font/narzedzia_hud.json'] = j({'providers': providers})
     return files
 
 
