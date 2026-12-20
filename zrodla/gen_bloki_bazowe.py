@@ -231,6 +231,101 @@ SLAB_CARRIERS = {'p1': 'petrified_oak_slab', 'p2': 'waxed_cut_copper_slab', 'p3'
 DOOR_CARRIERS = {'p2': 'waxed_copper_door', 'p3': 'waxed_exposed_copper_door',
                  'p4': 'waxed_weathered_copper_door', 'p5': 'waxed_oxidized_copper_door'}
 DOOR_Y = {'east': 0, 'south': 90, 'west': 180, 'north': 270}
+# Klapy bazowe P2–P5 (AxonPlot TRAPDOOR_CARRIERS): właz w podłodze i okiennice.
+TRAPDOOR_CARRIERS = {'p2': 'waxed_copper_trapdoor', 'p3': 'waxed_exposed_copper_trapdoor',
+                     'p4': 'waxed_weathered_copper_trapdoor', 'p5': 'waxed_oxidized_copper_trapdoor'}
+TRAPDOOR_Y = {'north': 0, 'east': 90, 'south': 180, 'west': 270}
+
+# Ściana 3×3 jako całość (AxonPlot WallLook): 9 kawałków dużej płyty na poziom, każdy na innym układzie trzonu
+# spoza poziomów (1–5) i naturalnych trzonów (0, 15, 60, 63). Kolejność musi być taka jak w WallLook.java.
+PANEL_MASKS = [m for m in range(64) if not (m <= 5 or m in (15, 60, 63))][:45]
+
+
+def panel_mask(level, col, row):
+    return PANEL_MASKS[(level - 1) * 9 + row * 3 + col]
+
+
+def trapdoor_blockstate(name):
+    """Jak vanilla (klapa z kierunkiem): zamknięta dół/góra, otwarta; otwarta górna obrócona x=180."""
+    variants = {}
+    for facing, y in TRAPDOOR_Y.items():
+        for half in ('bottom', 'top'):
+            for is_open in (False, True):
+                if is_open:
+                    v = {'model': 'axon:block/klapa_%s_open' % name}
+                    yy = y
+                    if half == 'top':
+                        v['x'] = 180
+                        yy = (y + 180) % 360
+                    if yy:
+                        v['y'] = yy
+                else:
+                    v = {'model': 'axon:block/klapa_%s_%s' % (name, half)}
+                    if y:
+                        v['y'] = y
+                variants['facing=%s,half=%s,open=%s' % (facing, half, str(is_open).lower())] = v
+    return {'variants': variants}
+
+
+def panel_image(name, tile):
+    """Płyta 96×96 z kafla 32×32: wspólna rama dookoła całej ściany, śruby w rogach, a dla P1 ukośny zastrzał."""
+    big = Image.new('RGBA', (96, 96))
+    for a in range(3):
+        for b in range(3):
+            big.paste(tile, (a * 32, b * 32))
+    px = big.load()
+    # łagodna zmiana jasności po całej płycie, żeby powtórzenia kafla nie rzucały się w oczy
+    rnd = random.Random(hash(name) & 0xFFFF)
+    gx, gy = rnd.uniform(-0.06, 0.06), rnd.uniform(-0.06, 0.06)
+    for y in range(96):
+        for x in range(96):
+            r, g, b_, a_ = px[x, y]
+            k = 1.0 + gx * (x - 48) / 48 + gy * (y - 48) / 48
+            px[x, y] = (min(255, int(r * k)), min(255, int(g * k)), min(255, int(b_ * k)), a_)
+    # średni kolor kafla: rama ciemniejsza, krawędź jaśniejsza
+    cols = [tile.getpixel((x, y)) for x in range(32) for y in range(32)]
+    avg = tuple(sum(c[i] for c in cols) // len(cols) for i in range(3))
+    dark = tuple(int(v * 0.45) for v in avg) + (255,)
+    mid = tuple(int(v * 0.7) for v in avg) + (255,)
+    light = tuple(min(255, int(v * 1.25) + 18) for v in avg) + (255,)
+    d = ImageDraw.Draw(big)
+    w = 5 if name == 'p1' else 4
+    d.rectangle([0, 0, 95, w - 1], fill=mid)
+    d.rectangle([0, 96 - w, 95, 95], fill=dark)
+    d.rectangle([0, 0, w - 1, 95], fill=mid)
+    d.rectangle([96 - w, 0, 95, 95], fill=dark)
+    d.line([(0, 0), (95, 0)], fill=light)
+    d.line([(0, 0), (0, 95)], fill=light)
+    d.line([(w, w), (95 - w, w)], fill=dark)
+    d.line([(w, w), (w, 95 - w)], fill=dark)
+    d.line([(w, 95 - w), (95 - w, 95 - w)], fill=light)
+    d.line([(95 - w, w), (95 - w, 95 - w)], fill=light)
+    if name == 'p1':
+        for i in range(w, 96 - w):     # zastrzał przez całą ścianę: z lewego dołu do prawej góry
+            for t in range(-2, 3):
+                y = 95 - i + t
+                if w <= y < 96 - w:
+                    d.point((i, y), fill=mid if t < 2 else dark)
+    for cx, cy in ((w + 3, w + 3), (92 - w - 3, w + 3), (w + 3, 92 - w - 3), (92 - w - 3, 92 - w - 3)):
+        d.ellipse([cx - 2, cy - 2, cx + 2, cy + 2], fill=light, outline=dark)
+    return big
+
+
+def panel_model(name, col, row):
+    """Blok z kawałkiem płyty na bokach (północ i wschód lustrzanie), góra i dół jak zwykły blok poziomu."""
+    t = lambda c, r: 'axon:block/blok_bazowy/sciana/%s_%d_%d' % (name, c, r)
+    faces = {
+        'south': {'uv': [0, 0, 16, 16], 'texture': '#s', 'cullface': 'south'},
+        'west': {'uv': [0, 0, 16, 16], 'texture': '#s', 'cullface': 'west'},
+        'north': {'uv': [0, 0, 16, 16], 'texture': '#n', 'cullface': 'north'},
+        'east': {'uv': [0, 0, 16, 16], 'texture': '#n', 'cullface': 'east'},
+        'up': {'uv': [0, 0, 16, 16], 'texture': '#all', 'cullface': 'up'},
+        'down': {'uv': [0, 0, 16, 16], 'texture': '#all', 'cullface': 'down'},
+    }
+    return {'parent': 'minecraft:block/block',
+            'textures': {'particle': 'axon:block/blok_bazowy/' + name, 'all': 'axon:block/blok_bazowy/' + name,
+                         's': t(col, row), 'n': t(2 - col, row)},
+            'elements': [{'from': [0, 0, 0], 'to': [16, 16, 16], 'faces': faces}]}
 
 
 def slab_blockstate(name):
@@ -289,8 +384,15 @@ def variant_key(mask):
 
 def blockstate():
     variants = {}
+    panels = {}
+    for level, name in TIERS.items():
+        for row in range(3):
+            for col in range(3):
+                panels[panel_mask(level, col, row)] = 'axon:block/sciana/%s_%d_%d' % (name, col, row)
     for mask in range(64):
-        if mask in TIERS:
+        if mask in panels:
+            variants[variant_key(mask)] = {'model': panels[mask]}
+        elif mask in TIERS:
             variants[variant_key(mask)] = {'model': 'axon:block/blok_' + TIERS[mask]}
         elif mask == 63:
             variants[variant_key(mask)] = {'model': 'minecraft:block/mushroom_stem'}
@@ -328,11 +430,18 @@ def hammer_model():
 def pliki():
     files = {'assets/minecraft/blockstates/mushroom_stem.json': j(blockstate())}
     for mask in range(64):
-        if mask in TIERS or mask == 63:
+        if mask in TIERS or mask == 63 or mask in PANEL_MASKS:
             continue
         files['assets/axon/models/block/trzon/%d.json' % mask] = j(stem_model(mask))
     for name, fn in TEXTURES.items():
-        files['assets/axon/textures/block/blok_bazowy/%s.png' % name] = png(fn())
+        tile = fn()
+        files['assets/axon/textures/block/blok_bazowy/%s.png' % name] = png(tile)
+        big = panel_image(name, tile)
+        for row in range(3):
+            for col in range(3):
+                piece = big.crop((col * 32, (2 - row) * 32, col * 32 + 32, (2 - row) * 32 + 32))
+                files['assets/axon/textures/block/blok_bazowy/sciana/%s_%d_%d.png' % (name, col, row)] = png(piece)
+                files['assets/axon/models/block/sciana/%s_%d_%d.json' % (name, col, row)] = j(panel_model(name, col, row))
         files['assets/axon/models/block/blok_%s.json' % name] = j(
             {'parent': 'minecraft:block/cube_all', 'textures': {'all': 'axon:block/blok_bazowy/' + name}})
         files['assets/axon/items/blok_%s.json' % name] = j(
@@ -361,6 +470,15 @@ def pliki():
             {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'axon:item/drzwi_' + name}})
         files['assets/axon/items/drzwi_%s.json' % name] = j(
             {'model': {'type': 'minecraft:model', 'model': 'axon:item/drzwi_' + name}})
+    for name, carrier in TRAPDOOR_CARRIERS.items():
+        top, bottom = DOORS[name]()
+        tex = bottom.resize((32, 32), Image.LANCZOS) if bottom.size != (32, 32) else bottom
+        files['assets/axon/textures/block/klapy_bazowe/%s.png' % name] = png(tex)
+        files['assets/minecraft/blockstates/%s.json' % carrier] = j(trapdoor_blockstate(name))
+        t = {'texture': 'axon:block/klapy_bazowe/' + name}
+        for part in ('bottom', 'top', 'open'):
+            files['assets/axon/models/block/klapa_%s_%s.json' % (name, part)] = j(
+                {'parent': 'minecraft:block/template_orientable_trapdoor_' + part, 'textures': t})
     files['assets/axon/textures/item/plan_budowy.png'] = png(tex_plan())
     files['assets/axon/models/item/plan_budowy.json'] = j(
         {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'axon:item/plan_budowy'}})
