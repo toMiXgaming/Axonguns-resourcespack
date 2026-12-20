@@ -193,6 +193,33 @@ def tex_mlotek():
     return img
 
 
+def tex_plan():
+    """Ikona Planu budowy 32×32: niebieski arkusz planu z białą siatką i zarysem ściany z drzwiami,
+    lekko zwinięty u góry (rulon), z cieniem pod spodem."""
+    S = 4                      # rysujemy w 128×128 i zmniejszamy, żeby linie były gładkie
+    W = 32 * S
+    img = Image.new('RGBA', (W, W), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    x0, y0, x1, y1 = 5 * S, 7 * S, 27 * S, 28 * S
+    d.rectangle([x0 + S, y0 + S, x1 + S, y1 + S], fill=(10, 20, 40, 110))           # cień
+    d.rectangle([x0, y0, x1, y1], fill=(36, 92, 168, 255))
+    for i in range(x0 + 3 * S, x1, 3 * S):
+        d.line([(i, y0), (i, y1)], fill=(70, 128, 200, 255), width=1)
+    for j in range(y0 + 3 * S, y1, 3 * S):
+        d.line([(x0, j), (x1, j)], fill=(70, 128, 200, 255), width=1)
+    # zarys ściany z drzwiami
+    line = (236, 244, 255, 255)
+    d.rectangle([x0 + 4 * S, y0 + 6 * S, x1 - 4 * S, y1 - 3 * S], outline=line, width=S)
+    d.line([(x0 + 4 * S, y0 + 6 * S), ((x0 + x1) // 2, y0 + 2 * S), (x1 - 4 * S, y0 + 6 * S)], fill=line, width=S)
+    d.rectangle([(x0 + x1) // 2 - 2 * S, y1 - 9 * S, (x0 + x1) // 2 + 2 * S, y1 - 3 * S], outline=line, width=S)
+    # rulon u góry
+    d.rounded_rectangle([x0 - S, y0 - 3 * S, x1 + S, y0 + S], radius=2 * S, fill=(26, 70, 136, 255))
+    d.line([(x0, y0 - 2 * S), (x1, y0 - 2 * S)], fill=(92, 150, 220, 255), width=S)
+    d.rectangle([x0 - 2 * S, y0 - 2 * S, x0, y0], fill=(190, 150, 90, 255))       # drewniany wałek
+    d.rectangle([x1, y0 - 2 * S, x1 + 2 * S, y0], fill=(190, 150, 90, 255))
+    return img.resize((32, 32), Image.LANCZOS)
+
+
 from tekstury_bloki_bazowe import TEXTURES   # 32×32, numpy (tekstury_bloki_bazowe.py)
 from tekstury_drzwi_bazowe import DOORS, icon as door_icon   # drzwi P2–P5, dwie połówki 32×32
 
@@ -334,6 +361,11 @@ def pliki():
             {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'axon:item/drzwi_' + name}})
         files['assets/axon/items/drzwi_%s.json' % name] = j(
             {'model': {'type': 'minecraft:model', 'model': 'axon:item/drzwi_' + name}})
+    files['assets/axon/textures/item/plan_budowy.png'] = png(tex_plan())
+    files['assets/axon/models/item/plan_budowy.json'] = j(
+        {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'axon:item/plan_budowy'}})
+    files['assets/axon/items/plan_budowy.json'] = j(
+        {'model': {'type': 'minecraft:model', 'model': 'axon:item/plan_budowy'}})
     files['assets/axon/textures/item/mlotek_budowlany.png'] = png(tex_mlotek())
     files['assets/axon/models/item/mlotek_budowlany.json'] = j(hammer_model())
     files['assets/axon/items/mlotek_budowlany.json'] = j(
