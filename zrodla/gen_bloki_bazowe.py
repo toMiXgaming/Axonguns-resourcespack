@@ -427,6 +427,149 @@ def hammer_model():
     }
 
 
+# ------------------------------------------------------------------ ikony kształtów planu (AxonPlot PlanMenu)
+# Model 3D każdego elementu z prawdziwych tekstur poziomu: axon:ksztalt_<kształt>_<poziom>.
+# Numery kształtów jak w BuildPlan.SHAPE_*.
+SHAPE_ICONS = {3: 'sciana', 4: 'okno', 5: 'framuga', 6: 'fundament', 7: 'podloga', 8: 'dach', 9: 'schody',
+               10: 'niska_sciana', 11: 'podwojne_drzwi', 12: 'brama', 13: 'wlaz', 14: 'okiennice'}
+
+
+def shape_cells(shape):
+    """(x, y, z, rodzaj): full, slab, slab_top, door, trap (klapa leżąca), trap_up (okiennica)."""
+    out = []
+    if shape in (3, 4, 5, 10, 12):
+        h = 1 if shape == 10 else 3
+        for x in range(3):
+            for y in range(h):
+                if shape == 4 and (x, y) == (1, 1):
+                    continue
+                if shape == 5 and x == 1 and y <= 1:
+                    continue
+                kind = 'door' if shape == 12 and y <= 1 else 'full'
+                if kind == 'door' and y == 1:
+                    continue
+                out.append((x, y, 0, kind))
+    elif shape == 11:
+        for x in range(4):
+            for y in range(3):
+                if x in (1, 2) and y <= 1:
+                    if y == 0:
+                        out.append((x, 0, 0, 'door'))
+                    continue
+                out.append((x, y, 0, 'full'))
+    elif shape == 6:
+        out = [(x, 0, z, 'full') for x in range(3) for z in range(3)]
+    elif shape == 7:
+        out = [(x, 0, z, 'slab') for x in range(3) for z in range(3)]
+    elif shape == 13:
+        out = [(x, 0, z, 'trap' if (x, z) == (1, 1) else 'slab') for x in range(3) for z in range(3)]
+    elif shape == 8:
+        for x in range(3):
+            out += [(x, 0, 0, 'slab'), (x, 0, 1, 'slab_top'), (x, 1, 2, 'slab')]
+    elif shape == 9:
+        out = [(x, d, d, 'full') for x in range(3) for d in range(3)]
+    elif shape == 14:
+        out = [(0, 0, 0, 'trap_up')]
+    return out
+
+
+def shape_icon_model(shape, tier):
+    cells = shape_cells(shape)
+    door_tier = tier if tier != 'p1' else 'p2'
+    tex = {'b': 'axon:block/blok_bazowy/' + tier, 'particle': 'axon:block/blok_bazowy/' + tier,
+           'd': 'axon:block/drzwi_bazowe/%s_bottom' % door_tier, 'dt': 'axon:block/drzwi_bazowe/%s_top' % door_tier,
+           'k': 'axon:block/klapy_bazowe/' + door_tier}
+    panel = shape in (3, 4, 5, 10, 12)   # ściana 3×3 wygląda jak jedna płyta (WallLook)
+    if panel:
+        for c in range(3):
+            for r in range(3):
+                tex['s%d%d' % (c, r)] = 'axon:block/blok_bazowy/sciana/%s_%d_%d' % (tier, c, r)
+    sx = max(c[0] for c in cells) + 1
+    sy = max(c[1] + (2 if c[3] == 'door' else 1) for c in cells)
+    sz = max(c[2] for c in cells) + 1
+    u = 16.0 / max(sx, sy, sz, 2 if shape == 14 else 1)
+    ox, oy, oz = (16 - sx * u) / 2, (16 - sy * u) / 2, (16 - sz * u) / 2
+
+    def box(x0, y0, z0, x1, y1, z1, texture, front=None):
+        fr = [round(ox + x0 * u, 3), round(oy + y0 * u, 3), round(oz + z0 * u, 3)]
+        to = [round(ox + x1 * u, 3), round(oy + y1 * u, 3), round(oz + z1 * u, 3)]
+        faces = {f: {'uv': [0, 0, 16, 16], 'texture': '#' + texture} for f in FACES}
+        if front:
+            for f in ('north', 'south'):
+                faces[f] = {'uv': [0, 0, 16, 16], 'texture': '#' + front}
+        return {'from': fr, 'to': to, 'faces': faces}
+
+    el = []
+    t = 3 / 16
+    for x, y, z, kind in cells:
+        if kind == 'full':
+            el.append(box(x, y, z, x + 1, y + 1, z + 1, 'b', 's%d%d' % (x, y) if panel else None))
+        elif kind == 'slab':
+            el.append(box(x, y, z, x + 1, y + 0.5, z + 1, 'b'))
+        elif kind == 'slab_top':
+            el.append(box(x, y + 0.5, z, x + 1, y + 1, z + 1, 'b'))
+        elif kind == 'door':
+            el.append(box(x, y, z + 0.5 - t / 2, x + 1, y + 1, z + 0.5 + t / 2, 'd'))
+            el.append(box(x, y + 1, z + 0.5 - t / 2, x + 1, y + 2, z + 0.5 + t / 2, 'dt'))
+        elif kind == 'trap':
+            el.append(box(x, y + 0.5 - t, z, x + 1, y + 0.5, z + 1, 'k'))
+        elif kind == 'trap_up':
+            el.append(box(x, y, z + 0.5 - t / 2, x + 1, y + 1, z + 0.5 + t / 2, 'k'))
+    return {'textures': tex, 'elements': el, 'gui_light': 'side',
+            'display': {'gui': {'rotation': [25, 225, 0], 'translation': [0, 0, 0], 'scale': [0.66, 0.66, 0.66]},
+                        'fixed': {'scale': [0.5, 0.5, 0.5]}, 'ground': {'scale': [0.3, 0.3, 0.3]}}}
+
+
+def shape_icon_files():
+    files = {}
+    for shape, name in SHAPE_ICONS.items():
+        for tier in TIERS.values():
+            key = 'ksztalt_%s_%s' % (name, tier)
+            files['assets/axon/models/item/%s.json' % key] = j(shape_icon_model(shape, tier))
+            files['assets/axon/items/%s.json' % key] = j({'model': {'type': 'minecraft:model', 'model': 'axon:item/' + key}})
+    return files
+
+
+# ------------------------------------------------------------------ zamek na kod (AxonPlot CodeLocks)
+def tex_zamek():
+    """Klawiatura 16×16: ciemna obudowa, wyświetlacz z diodą i 3×4 przyciski."""
+    img = Image.new('RGBA', (16, 16), (52, 56, 64, 255))
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, 15, 15], outline=(30, 32, 38, 255))
+    d.rectangle([2, 1, 13, 3], fill=(24, 40, 34, 255))           # wyświetlacz
+    d.point((12, 2), fill=(90, 230, 120, 255))                     # dioda
+    d.line([(3, 2), (9, 2)], fill=(60, 120, 90, 255))
+    for row in range(4):
+        for col in range(3):
+            x, y = 3 + col * 4, 5 + row * 3
+            d.rectangle([x, y, x + 2, y + 1], fill=(196, 200, 208, 255))
+            d.point((x + 2, y + 1), fill=(120, 124, 132, 255))
+    return img
+
+
+def zamek_model():
+    body = {'uv': [0, 0, 1, 1], 'texture': '#t'}
+    front = {'uv': [0, 0, 16, 16], 'texture': '#t'}
+    return {
+        'textures': {'t': 'axon:item/zamek_kod', 'particle': 'axon:item/zamek_kod'},
+        'elements': [{'from': [3, 1, 7], 'to': [13, 15, 9],
+                      'faces': {'north': front, 'south': front, 'east': body, 'west': body, 'up': body, 'down': body}}],
+        'display': {
+            'gui': {'rotation': [15, 200, 0], 'scale': [1.0, 1.0, 1.0]},
+            'ground': {'translation': [0, 2, 0], 'scale': [0.5, 0.5, 0.5]},
+            'fixed': {'scale': [1.0, 1.0, 1.0]},
+            'thirdperson_righthand': {'rotation': [0, 0, 0], 'translation': [0, 2, 1], 'scale': [0.5, 0.5, 0.5]},
+            'firstperson_righthand': {'rotation': [0, 20, 0], 'translation': [1, 3, 1], 'scale': [0.6, 0.6, 0.6]},
+        },
+    }
+
+
+def zamek_files():
+    return {'assets/axon/textures/item/zamek_kod.png': png(tex_zamek()),
+            'assets/axon/models/item/zamek_kod.json': j(zamek_model()),
+            'assets/axon/items/zamek_kod.json': j({'model': {'type': 'minecraft:model', 'model': 'axon:item/zamek_kod'}})}
+
+
 def pliki():
     files = {'assets/minecraft/blockstates/mushroom_stem.json': j(blockstate())}
     for mask in range(64):
@@ -507,6 +650,8 @@ def pliki():
     files['assets/axon/items/mlotek_budowlany.json'] = j(
         {'model': {'type': 'minecraft:model', 'model': 'axon:item/mlotek_budowlany'}})
     files.update(hud_files())
+    files.update(shape_icon_files())
+    files.update(zamek_files())
     return files
 
 
