@@ -479,6 +479,24 @@ def pliki():
         for part in ('bottom', 'top', 'open'):
             files['assets/axon/models/block/klapa_%s_%s.json' % (name, part)] = j(
                 {'parent': 'minecraft:block/template_orientable_trapdoor_' + part, 'textures': t})
+    for lvl, col in ((4, (120, 150, 190, 255)), (5, (232, 150, 60, 255))):
+        img = tex_plan().convert('RGBA')
+        d = ImageDraw.Draw(img)
+        w, h = img.size
+        r = max(3, w // 5)
+        d.ellipse([w - r * 2 - 1, h - r * 2 - 1, w - 2, h - 2], fill=col, outline=(40, 40, 46, 255))   # pieczątka poziomu
+        k = max(1, w // 16)
+        n = lvl - 3                                                                                       # 1 albo 2 kreski: P4, P5
+        cx = w - r - 2
+        for i in range(n):
+            x = cx - (n * k + (n - 1) * k) // 2 + i * 2 * k
+            d.rectangle([x, h - r - r // 2 - 1, x + k, h - r // 2 - 2], fill=(250, 250, 250, 255))
+        name = 'schemat_p%d' % lvl
+        files['assets/axon/textures/item/%s.png' % name] = png(img)
+        files['assets/axon/models/item/%s.json' % name] = j(
+            {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'axon:item/' + name}})
+        files['assets/axon/items/%s.json' % name] = j(
+            {'model': {'type': 'minecraft:model', 'model': 'axon:item/' + name}})
     files['assets/axon/textures/item/plan_budowy.png'] = png(tex_plan())
     files['assets/axon/models/item/plan_budowy.json'] = j(
         {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'axon:item/plan_budowy'}})
