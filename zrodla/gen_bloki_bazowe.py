@@ -450,13 +450,7 @@ def shape_cells(shape):
                     continue
                 out.append((x, y, 0, kind))
     elif shape == 11:
-        for x in range(4):
-            for y in range(3):
-                if x in (1, 2) and y <= 1:
-                    if y == 0:
-                        out.append((x, 0, 0, 'door'))
-                    continue
-                out.append((x, y, 0, 'full'))
+        out = [(0, 0, 0, 'door'), (1, 0, 0, 'door')]   # same dwa skrzydła, bez framugi
     elif shape == 6:
         out = [(x, 0, z, 'full') for x in range(3) for z in range(3)]
     elif shape == 7:
@@ -467,7 +461,9 @@ def shape_cells(shape):
         for x in range(3):
             out += [(x, 0, 0, 'slab'), (x, 0, 1, 'slab_top'), (x, 1, 2, 'slab')]
     elif shape == 9:
-        out = [(x, d, d, 'full') for x in range(3) for d in range(3)]
+        for x in range(3):
+            for d in range(3):
+                out += [(x, d, 2 * d, 'slab'), (x, d, 2 * d + 1, 'slab_top')]   # półbloki: 6 w głąb, 3 w górę
     elif shape == 14:
         out = [(0, 0, 0, 'trap_up')]
     return out
