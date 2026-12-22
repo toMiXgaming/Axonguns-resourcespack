@@ -11,6 +11,7 @@ Skrypt robi:
   `axon:block/blok_p1` … `blok_p5`, pozostałe wyglądają jak w vanilli (strona `true` = kora trzonu,
   `false` = wnętrze grzyba), zrobione jednym modelem na układ (`axon:block/trzon/<maska>`),
 - tekstury 16×16 każdego poziomu (`axon:block/blok_bazowy/p1` …) i modele bloków,
+- model okienka handlowego `axon:okienko` i wieżyczki (`axon:wiezyczka`, stojak, głowica, schemat),
 - definicje przedmiotów `axon:blok_p1` … `axon:blok_p5` (komponent `item_model`, AxonPlot
   `base-blocks.tiers.<n>.item-model`) i `axon:mlotek_budowlany` (model 3D młotka),
 - podgląd `podglady/bloki-bazowe.png`.
@@ -667,6 +668,185 @@ def zamek_files():
             'assets/axon/items/zamek_kod.json': j({'model': {'type': 'minecraft:model', 'model': 'axon:item/zamek_kod'}})}
 
 
+# ------------------------------------------------------------------ okienko handlowe (AxonPlot ShopManager)
+# Lada z markizą na jeden blok; przód (północ modelu) patrzy na klienta.
+def tex_okienko_drewno():
+    rnd = random.Random(7)
+    img = Image.new('RGBA', (16, 16), (156, 112, 64, 255))
+    d = ImageDraw.Draw(img)
+    for y in (3, 7, 11, 15):
+        d.line([(0, y), (15, y)], fill=(108, 74, 40, 255))
+    for x, y in ((4, 0), (12, 4), (7, 8), (2, 12)):
+        d.line([(x, y), (x, y + 2)], fill=(124, 86, 48, 255))
+    _noise(img, rnd, 7)
+    return img
+
+
+def tex_okienko_markiza():
+    img = Image.new('RGBA', (16, 16), (232, 228, 216, 255))
+    d = ImageDraw.Draw(img)
+    for x in range(0, 16, 4):
+        d.rectangle([x, 0, x + 1, 15], fill=(190, 56, 48, 255))
+    _noise(img, random.Random(8), 5)
+    return img
+
+
+def tex_okienko_szyld():
+    """Szyld 16×16: ciemna deska ze złotą monetą."""
+    img = Image.new('RGBA', (16, 16), (58, 42, 30, 255))
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, 15, 15], outline=(202, 160, 72, 255))
+    d.ellipse([3, 3, 12, 12], fill=(244, 196, 52, 255), outline=(150, 108, 24, 255))
+    d.rectangle([7, 5, 8, 10], fill=(150, 108, 24, 255))
+    d.point((5, 5), fill=(255, 236, 150, 255))
+    return img
+
+
+def okienko_model():
+    def box(fr, to, tex, front=None):
+        dx, dy, dz = (to[i] - fr[i] for i in range(3))
+        size = {'north': (dx, dy), 'south': (dx, dy), 'east': (dz, dy), 'west': (dz, dy), 'up': (dx, dz), 'down': (dx, dz)}
+        faces = {f: {'uv': [0, 0, min(16, w), min(16, h)], 'texture': '#' + tex} for f, (w, h) in size.items()}
+        if front:
+            faces['north'] = {'uv': [0, 0, 16, 16], 'texture': '#' + front}
+        return {'from': fr, 'to': to, 'faces': faces}
+
+    el = [box([1, 0, 2], [15, 8, 14], 'd'),                 # skrzynia lady
+          box([0, 8, 1], [16, 10, 15], 'd'),                # blat
+          box([5, 1.5, 1.5], [11, 7.5, 2], 'd', 's'),       # szyld z monetą
+          box([0.5, 10, 13], [2, 15, 14.5], 'd'),           # słupki z tyłu i z przodu
+          box([14, 10, 13], [15.5, 15, 14.5], 'd'),
+          box([0.5, 10, 1.5], [2, 14, 3], 'd'),
+          box([14, 10, 1.5], [15.5, 14, 3], 'd'),
+          box([-0.5, 14, -0.5], [16.5, 15.5, 8], 'm'),      # markiza: niższy przód, wyższy tył
+          box([-0.5, 15, 8], [16.5, 16, 16], 'm'),
+          box([-0.5, 12.75, -0.75], [16.5, 14, -0.25], 'm'),
+          box([3, 10, 6], [7, 13, 10], 'd'),                # towar na blacie
+          box([9, 10, 7], [13, 11.5, 11], 's')]
+    return {
+        'textures': {'d': 'axon:item/okienko_drewno', 'm': 'axon:item/okienko_markiza',
+                     's': 'axon:item/okienko_szyld', 'particle': 'axon:item/okienko_drewno'},
+        'elements': el,
+        'gui_light': 'side',
+        'display': {
+            'gui': {'rotation': [30, 225, 0], 'scale': [0.6, 0.6, 0.6]},
+            'ground': {'translation': [0, 2, 0], 'scale': [0.3, 0.3, 0.3]},
+            'fixed': {'scale': [0.5, 0.5, 0.5]},
+            'thirdperson_righthand': {'rotation': [75, 45, 0], 'translation': [0, 2.5, 0], 'scale': [0.35, 0.35, 0.35]},
+            'firstperson_righthand': {'rotation': [0, 45, 0], 'translation': [0, 2, 0], 'scale': [0.35, 0.35, 0.35]},
+        },
+    }
+
+
+def okienko_files():
+    files = {'assets/axon/textures/item/okienko_%s.png' % n: png(fn()) for n, fn in
+             (('drewno', tex_okienko_drewno), ('markiza', tex_okienko_markiza), ('szyld', tex_okienko_szyld))}
+    files['assets/axon/models/item/okienko.json'] = j(okienko_model())
+    files['assets/axon/items/okienko.json'] = j({'model': {'type': 'minecraft:model', 'model': 'axon:item/okienko'}})
+    return files
+
+
+# ------------------------------------------------------------------ wieżyczka (AxonPlot TurretManager)
+# Stojak stoi, głowica to osobny ItemDisplay obracany w stronę celu; przód (północ modelu) = lufa.
+def _metal(seed, base):
+    img = Image.new('RGBA', (16, 16), base + (255,))
+    _noise(img, random.Random(seed), 6)
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, 15, 15], outline=tuple(int(c * 0.72) for c in base) + (255,))
+    for x, y in ((2, 2), (13, 2), (2, 13), (13, 13)):
+        d.point((x, y), fill=tuple(min(255, int(c * 1.45)) for c in base) + (255,))
+    return img
+
+
+def tex_wiezyczka():
+    soczewka = Image.new('RGBA', (16, 16), (200, 30, 30, 255))
+    d = ImageDraw.Draw(soczewka)
+    d.rectangle([0, 0, 15, 15], outline=(70, 10, 10, 255))
+    d.rectangle([3, 3, 7, 7], fill=(255, 150, 140, 255))
+    naboje = _metal(13, (96, 104, 62))
+    d = ImageDraw.Draw(naboje)
+    for x in (3, 7, 11):
+        d.rectangle([x, 4, x + 1, 11], fill=(222, 178, 70, 255))
+        d.point((x, 4), fill=(250, 220, 130, 255))
+    return {'stal': _metal(11, (86, 92, 102)), 'ciemna': _metal(12, (46, 50, 58)), 'naboje': naboje, 'soczewka': soczewka}
+
+
+def _turret_box(fr, to, tex):
+    dx, dy, dz = (to[i] - fr[i] for i in range(3))
+    size = {'north': (dx, dy), 'south': (dx, dy), 'east': (dz, dy), 'west': (dz, dy), 'up': (dx, dz), 'down': (dx, dz)}
+    return {'from': fr, 'to': to,
+            'faces': {f: {'uv': [0, 0, min(16, w), min(16, h)], 'texture': '#' + tex} for f, (w, h) in size.items()}}
+
+
+def _turret_stojak():
+    return [_turret_box([3, 0, 3], [13, 1.5, 13], 'ciemna'),
+            _turret_box([1, 0, 1], [4, 1, 4], 'stal'), _turret_box([12, 0, 1], [15, 1, 4], 'stal'),
+            _turret_box([1, 0, 12], [4, 1, 15], 'stal'), _turret_box([12, 0, 12], [15, 1, 15], 'stal'),
+            _turret_box([6.5, 1.5, 6.5], [9.5, 10, 9.5], 'stal'),
+            _turret_box([5, 10, 5], [11, 12, 11], 'ciemna')]
+
+
+def _turret_glowica(dy=0):
+    parts = [([4, 4, 5], [12, 11, 13], 'stal'),             # korpus
+             ([5, 11, 6], [11, 12, 12], 'ciemna'),          # pokrywa
+             ([7, 6.5, -5], [9, 8.5, 5], 'ciemna'),         # lufa
+             ([6.5, 6, -6.5], [9.5, 9, -4.5], 'stal'),      # tłumik płomienia
+             ([12, 4.5, 6], [15.5, 10, 12], 'naboje'),      # skrzynka z taśmą
+             ([3, 5, 6], [4, 10, 12], 'ciemna'),            # osłona
+             ([5, 8.5, 4.4], [7, 10.5, 5], 'soczewka')]     # czujnik
+    return [_turret_box([f[0], f[1] + dy, f[2]], [t[0], t[1] + dy, t[2]], tex) for f, t, tex in parts]
+
+
+def wiezyczka_model(elements, gui_scale, gui_shift):
+    return {
+        'textures': {n: 'axon:item/wiezyczka_' + n for n in ('stal', 'ciemna', 'naboje', 'soczewka')}
+        | {'particle': 'axon:item/wiezyczka_stal'},
+        'elements': elements,
+        'gui_light': 'side',
+        'display': {
+            'gui': {'rotation': [30, 45, 0], 'translation': [0, gui_shift, 0], 'scale': [gui_scale] * 3},
+            'ground': {'translation': [0, 2, 0], 'scale': [0.3, 0.3, 0.3]},
+            'fixed': {'scale': [0.5, 0.5, 0.5]},
+            'thirdperson_righthand': {'rotation': [75, 45, 0], 'translation': [0, 2.5, 0], 'scale': [0.35, 0.35, 0.35]},
+            'firstperson_righthand': {'rotation': [0, 45, 0], 'translation': [0, 1, 0], 'scale': [0.35, 0.35, 0.35]},
+        },
+    }
+
+
+def tex_schemat_wiezyczki():
+    """Plan budowy z pieczątką wieżyczki."""
+    img = tex_plan().convert('RGBA')
+    w, h = img.size
+    k = w / 16.0
+    d = ImageDraw.Draw(img)
+
+    def r(x0, y0, x1, y1, fill):
+        d.rectangle([int(x0 * k), int(y0 * k), int(x1 * k) - 1, int(y1 * k) - 1], fill=fill)
+
+    r(7, 8, 16, 16, (196, 60, 52, 255))
+    ink = (250, 250, 250, 255)
+    r(11, 10, 14, 13, ink)          # głowica
+    r(8, 11, 11, 12, ink)           # lufa
+    r(12, 13, 13, 14, ink)          # stojak
+    r(11, 14, 14, 15, ink)
+    return img
+
+
+def wiezyczka_files():
+    files = {'assets/axon/textures/item/wiezyczka_%s.png' % n: png(img) for n, img in tex_wiezyczka().items()}
+    for name, model in (('wiezyczka_stojak', wiezyczka_model(_turret_stojak(), 0.6, 0)),
+                        ('wiezyczka_glowica', wiezyczka_model(_turret_glowica(), 0.6, 0)),
+                        ('wiezyczka', wiezyczka_model(_turret_stojak() + _turret_glowica(7), 0.55, -1.5))):
+        files['assets/axon/models/item/%s.json' % name] = j(model)
+        files['assets/axon/items/%s.json' % name] = j({'model': {'type': 'minecraft:model', 'model': 'axon:item/' + name}})
+    files['assets/axon/textures/item/schemat_wiezyczka.png'] = png(tex_schemat_wiezyczki())
+    files['assets/axon/models/item/schemat_wiezyczka.json'] = j(
+        {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'axon:item/schemat_wiezyczka'}})
+    files['assets/axon/items/schemat_wiezyczka.json'] = j(
+        {'model': {'type': 'minecraft:model', 'model': 'axon:item/schemat_wiezyczka'}})
+    return files
+
+
 def pliki():
     files = {'assets/minecraft/blockstates/mushroom_stem.json': j(blockstate())}
     for mask in range(64):
@@ -756,6 +936,8 @@ def pliki():
     files.update(hud_files())
     files.update(shape_icon_files())
     files.update(zamek_files())
+    files.update(okienko_files())
+    files.update(wiezyczka_files())
     files.update(gate_files())
     return files
 
