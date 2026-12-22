@@ -450,7 +450,8 @@ def shape_cells(shape):
                     continue
                 out.append((x, y, 0, kind))
     elif shape == 11:
-        out = [(0, 0, 0, 'door'), (1, 0, 0, 'door')]   # same dwa skrzydła, bez framugi
+        # dwa skrzydła bez boków, nad nimi dwa bloki do wysokości ściany
+        out = [(0, 0, 0, 'door'), (1, 0, 0, 'door'), (0, 2, 0, 'full'), (1, 2, 0, 'full')]
     elif shape == 6:
         out = [(x, 0, z, 'full') for x in range(3) for z in range(3)]
     elif shape == 7:
