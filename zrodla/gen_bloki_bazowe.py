@@ -431,13 +431,14 @@ def hammer_model():
 # Model 3D każdego elementu z prawdziwych tekstur poziomu: axon:ksztalt_<kształt>_<poziom>.
 # Numery kształtów jak w BuildPlan.SHAPE_*.
 SHAPE_ICONS = {3: 'sciana', 4: 'okno', 5: 'framuga', 6: 'fundament', 7: 'podloga', 8: 'dach', 9: 'schody',
-               10: 'niska_sciana', 11: 'podwojne_drzwi', 12: 'brama', 13: 'wlaz', 14: 'okiennice'}
+               10: 'niska_sciana', 11: 'podwojne_drzwi', 12: 'brama', 13: 'wlaz', 14: 'okiennice',
+               15: 'szerokie_okno', 16: 'szerokie_okiennice'}   # 16: tylko przedmiot z warsztatu, nie kształt planu
 
 
 def shape_cells(shape):
     """(x, y, z, rodzaj): full, slab, slab_top, door, trap (klapa leżąca), trap_up (okiennica)."""
     out = []
-    if shape in (3, 4, 5, 10, 12):
+    if shape in (3, 4, 5, 10, 12, 15):
         h = 1 if shape == 10 else 3
         for x in range(3):
             for y in range(h):
@@ -445,9 +446,9 @@ def shape_cells(shape):
                     continue
                 if shape == 5 and x == 1 and y <= 1:
                     continue
-                kind = 'door' if shape == 12 and y <= 1 else 'full'
-                if kind == 'door' and y == 1:
+                if shape == 15 and y == 1 and x >= 1:
                     continue
+                kind = 'gate' if shape == 12 and y <= 1 else 'full'
                 out.append((x, y, 0, kind))
     elif shape == 11:
         # dwa skrzydła bez boków, nad nimi dwa bloki do wysokości ściany
@@ -455,9 +456,9 @@ def shape_cells(shape):
     elif shape == 6:
         out = [(x, 0, z, 'full') for x in range(3) for z in range(3)]
     elif shape == 7:
-        out = [(x, 0, z, 'slab') for x in range(3) for z in range(3)]
+        out = [(x, 0, z, 'full') for x in range(3) for z in range(3)]
     elif shape == 13:
-        out = [(x, 0, z, 'trap' if (x, z) == (1, 1) else 'slab') for x in range(3) for z in range(3)]
+        out = [(x, 0, z, 'trap' if (x, z) == (1, 1) else 'full') for x in range(3) for z in range(3)]
     elif shape == 8:
         for x in range(3):
             out += [(x, 0, 0, 'slab'), (x, 0, 1, 'slab_top'), (x, 1, 2, 'slab')]
@@ -467,6 +468,8 @@ def shape_cells(shape):
                 out += [(x, d, 2 * d, 'slab'), (x, d, 2 * d + 1, 'slab_top')]   # półbloki: 6 w głąb, 3 w górę
     elif shape == 14:
         out = [(0, 0, 0, 'trap_up')]
+    elif shape == 16:
+        out = [(0, 0, 0, 'trap_up'), (1, 0, 0, 'trap_up')]
     return out
 
 
@@ -475,8 +478,8 @@ def shape_icon_model(shape, tier):
     door_tier = tier if tier != 'p1' else 'p2'
     tex = {'b': 'axon:block/blok_bazowy/' + tier, 'particle': 'axon:block/blok_bazowy/' + tier,
            'd': 'axon:block/drzwi_bazowe/%s_bottom' % door_tier, 'dt': 'axon:block/drzwi_bazowe/%s_top' % door_tier,
-           'k': 'axon:block/klapy_bazowe/' + door_tier}
-    panel = shape in (3, 4, 5, 10, 12)   # ściana 3×3 wygląda jak jedna płyta (WallLook)
+           'k': 'axon:block/klapy_bazowe/' + door_tier, 'g': 'axon:block/krata_bramy/' + door_tier}
+    panel = shape in (3, 4, 5, 10, 12, 15)   # ściana 3×3 wygląda jak jedna płyta (WallLook)
     if panel:
         for c in range(3):
             for r in range(3):
@@ -509,7 +512,9 @@ def shape_icon_model(shape, tier):
             el.append(box(x, y, z + 0.5 - t / 2, x + 1, y + 1, z + 0.5 + t / 2, 'd'))
             el.append(box(x, y + 1, z + 0.5 - t / 2, x + 1, y + 2, z + 0.5 + t / 2, 'dt'))
         elif kind == 'trap':
-            el.append(box(x, y + 0.5 - t, z, x + 1, y + 0.5, z + 1, 'k'))
+            el.append(box(x, y + 1 - t, z, x + 1, y + 1, z + 1, 'k'))
+        elif kind == 'gate':
+            el.append(box(x, y, z + 0.5 - t / 2, x + 1, y + 1, z + 0.5 + t / 2, 'g'))
         elif kind == 'trap_up':
             el.append(box(x, y, z + 0.5 - t / 2, x + 1, y + 1, z + 0.5 + t / 2, 'k'))
     return {'textures': tex, 'elements': el, 'gui_light': 'side',
@@ -524,6 +529,62 @@ def shape_icon_files():
             key = 'ksztalt_%s_%s' % (name, tier)
             files['assets/axon/models/item/%s.json' % key] = j(shape_icon_model(shape, tier))
             files['assets/axon/items/%s.json' % key] = j({'model': {'type': 'minecraft:model', 'model': 'axon:item/' + key}})
+    return files
+
+
+# ------------------------------------------------------------------ podnoszona brama (AxonPlot GATE_CARRIERS)
+# Furtka: zamknięta to krata z blachą, otwarta znika, a górny rząd (powered=true) pokazuje dół podniesionej kraty.
+GATE_CARRIERS = {'p2': 'warped_fence_gate', 'p3': 'crimson_fence_gate', 'p4': 'bamboo_fence_gate', 'p5': 'cherry_fence_gate'}
+GATE_COLORS = {'p2': (128, 131, 138), 'p3': (108, 128, 150), 'p4': (82, 98, 122), 'p5': (72, 66, 80)}
+
+
+def tex_krata(name):
+    """16×16: ciemna blacha, na niej pręty co 4 piksele i dwie poprzeczki z nitami. Kafelkuje się w obie strony."""
+    base = GATE_COLORS[name]
+
+    def tone(k):
+        return tuple(max(0, min(255, int(c * k))) for c in base) + (255,)
+    img = Image.new('RGBA', (16, 16), tone(0.42))
+    d = ImageDraw.Draw(img)
+    for x in (1, 5, 9, 13):
+        d.line([(x, 0), (x, 15)], fill=tone(1.25))
+        d.line([(x + 1, 0), (x + 1, 15)], fill=tone(0.8))
+    for y in (3, 11):
+        d.line([(0, y), (15, y)], fill=tone(1.1))
+        d.line([(0, y + 1), (15, y + 1)], fill=tone(0.65))
+        for x in (1, 5, 9, 13):
+            d.point((x, y), fill=tone(1.6))
+    return img
+
+
+def gate_model(name, lifted):
+    """Krata wzdłuż osi X. lifted=False: cały blok; True: tylko 4 piksele pod sufitem (dół podniesionej kraty)."""
+    y0 = 12 if lifted else 0
+    face = {'uv': [0, 16 - (16 - y0), 16, 16] if lifted else [0, 0, 16, 16], 'texture': '#t'}
+    side = {'uv': [1, 0, 3, 16 - y0], 'texture': '#t'}
+    cap = {'uv': [0, 0, 16, 2], 'texture': '#t'}
+    return {'textures': {'t': 'axon:block/krata_bramy/' + name, 'particle': 'axon:block/krata_bramy/' + name},
+            'elements': [{'from': [0, y0, 6.5], 'to': [16, 16, 9.5],
+                          'faces': {'north': face, 'south': face, 'east': side, 'west': side, 'up': cap, 'down': cap}}]}
+
+
+def gate_files():
+    files = {}
+    for name, carrier in GATE_CARRIERS.items():
+        files['assets/axon/textures/block/krata_bramy/%s.png' % name] = png(tex_krata(name))
+        files['assets/axon/models/block/krata_%s.json' % name] = j(gate_model(name, False))
+        files['assets/axon/models/block/krata_%s_gora.json' % name] = j(gate_model(name, True))
+        files['assets/axon/models/block/krata_%s_pusta.json' % name] = j(
+            {'textures': {'particle': 'axon:block/krata_bramy/' + name}, 'elements': []})
+        variants = {}
+        for facing, y in (('south', 0), ('north', 0), ('east', 90), ('west', 90)):
+            for is_open in (False, True):
+                for top in (False, True):
+                    v = {'model': 'axon:block/krata_%s%s' % (name, ('_gora' if top else '_pusta') if is_open else '')}
+                    if y:
+                        v['y'] = y
+                    variants['facing=%s,open=%s,powered=%s' % (facing, str(is_open).lower(), str(top).lower())] = v
+        files['assets/minecraft/blockstates/%s.json' % carrier] = j({'variants': variants})
     return files
 
 
@@ -649,6 +710,7 @@ def pliki():
     files.update(hud_files())
     files.update(shape_icon_files())
     files.update(zamek_files())
+    files.update(gate_files())
     return files
 
 
