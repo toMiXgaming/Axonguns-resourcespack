@@ -11,6 +11,7 @@ Skrypt robi:
   `axon:block/blok_p1` … `blok_p5`, pozostałe wyglądają jak w vanilli (strona `true` = kora trzonu,
   `false` = wnętrze grzyba), zrobione jednym modelem na układ (`axon:block/trzon/<maska>`),
 - tekstury 16×16 każdego poziomu (`axon:block/blok_bazowy/p1` …) i modele bloków,
+- model okienka handlowego `axon:okienko`,
 - definicje przedmiotów `axon:blok_p1` … `axon:blok_p5` (komponent `item_model`, AxonPlot
   `base-blocks.tiers.<n>.item-model`) i `axon:mlotek_budowlany` (model 3D młotka),
 - podgląd `podglady/bloki-bazowe.png`.
@@ -667,6 +668,84 @@ def zamek_files():
             'assets/axon/items/zamek_kod.json': j({'model': {'type': 'minecraft:model', 'model': 'axon:item/zamek_kod'}})}
 
 
+# ------------------------------------------------------------------ okienko handlowe (AxonPlot ShopManager)
+# Lada z markizą na jeden blok; przód (północ modelu) patrzy na klienta.
+def tex_okienko_drewno():
+    rnd = random.Random(7)
+    img = Image.new('RGBA', (16, 16), (156, 112, 64, 255))
+    d = ImageDraw.Draw(img)
+    for y in (3, 7, 11, 15):
+        d.line([(0, y), (15, y)], fill=(108, 74, 40, 255))
+    for x, y in ((4, 0), (12, 4), (7, 8), (2, 12)):
+        d.line([(x, y), (x, y + 2)], fill=(124, 86, 48, 255))
+    _noise(img, rnd, 7)
+    return img
+
+
+def tex_okienko_markiza():
+    img = Image.new('RGBA', (16, 16), (232, 228, 216, 255))
+    d = ImageDraw.Draw(img)
+    for x in range(0, 16, 4):
+        d.rectangle([x, 0, x + 1, 15], fill=(190, 56, 48, 255))
+    _noise(img, random.Random(8), 5)
+    return img
+
+
+def tex_okienko_szyld():
+    """Szyld 16×16: ciemna deska ze złotą monetą."""
+    img = Image.new('RGBA', (16, 16), (58, 42, 30, 255))
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 0, 15, 15], outline=(202, 160, 72, 255))
+    d.ellipse([3, 3, 12, 12], fill=(244, 196, 52, 255), outline=(150, 108, 24, 255))
+    d.rectangle([7, 5, 8, 10], fill=(150, 108, 24, 255))
+    d.point((5, 5), fill=(255, 236, 150, 255))
+    return img
+
+
+def okienko_model():
+    def box(fr, to, tex, front=None):
+        dx, dy, dz = (to[i] - fr[i] for i in range(3))
+        size = {'north': (dx, dy), 'south': (dx, dy), 'east': (dz, dy), 'west': (dz, dy), 'up': (dx, dz), 'down': (dx, dz)}
+        faces = {f: {'uv': [0, 0, min(16, w), min(16, h)], 'texture': '#' + tex} for f, (w, h) in size.items()}
+        if front:
+            faces['north'] = {'uv': [0, 0, 16, 16], 'texture': '#' + front}
+        return {'from': fr, 'to': to, 'faces': faces}
+
+    el = [box([1, 0, 2], [15, 8, 14], 'd'),                 # skrzynia lady
+          box([0, 8, 1], [16, 10, 15], 'd'),                # blat
+          box([5, 1.5, 1.5], [11, 7.5, 2], 'd', 's'),       # szyld z monetą
+          box([0.5, 10, 13], [2, 15, 14.5], 'd'),           # słupki z tyłu i z przodu
+          box([14, 10, 13], [15.5, 15, 14.5], 'd'),
+          box([0.5, 10, 1.5], [2, 14, 3], 'd'),
+          box([14, 10, 1.5], [15.5, 14, 3], 'd'),
+          box([-0.5, 14, -0.5], [16.5, 15.5, 8], 'm'),      # markiza: niższy przód, wyższy tył
+          box([-0.5, 15, 8], [16.5, 16, 16], 'm'),
+          box([-0.5, 12.75, -0.75], [16.5, 14, -0.25], 'm'),
+          box([3, 10, 6], [7, 13, 10], 'd'),                # towar na blacie
+          box([9, 10, 7], [13, 11.5, 11], 's')]
+    return {
+        'textures': {'d': 'axon:item/okienko_drewno', 'm': 'axon:item/okienko_markiza',
+                     's': 'axon:item/okienko_szyld', 'particle': 'axon:item/okienko_drewno'},
+        'elements': el,
+        'gui_light': 'side',
+        'display': {
+            'gui': {'rotation': [30, 225, 0], 'scale': [0.6, 0.6, 0.6]},
+            'ground': {'translation': [0, 2, 0], 'scale': [0.3, 0.3, 0.3]},
+            'fixed': {'scale': [0.5, 0.5, 0.5]},
+            'thirdperson_righthand': {'rotation': [75, 45, 0], 'translation': [0, 2.5, 0], 'scale': [0.35, 0.35, 0.35]},
+            'firstperson_righthand': {'rotation': [0, 45, 0], 'translation': [0, 2, 0], 'scale': [0.35, 0.35, 0.35]},
+        },
+    }
+
+
+def okienko_files():
+    files = {'assets/axon/textures/item/okienko_%s.png' % n: png(fn()) for n, fn in
+             (('drewno', tex_okienko_drewno), ('markiza', tex_okienko_markiza), ('szyld', tex_okienko_szyld))}
+    files['assets/axon/models/item/okienko.json'] = j(okienko_model())
+    files['assets/axon/items/okienko.json'] = j({'model': {'type': 'minecraft:model', 'model': 'axon:item/okienko'}})
+    return files
+
+
 def pliki():
     files = {'assets/minecraft/blockstates/mushroom_stem.json': j(blockstate())}
     for mask in range(64):
@@ -756,6 +835,7 @@ def pliki():
     files.update(hud_files())
     files.update(shape_icon_files())
     files.update(zamek_files())
+    files.update(okienko_files())
     files.update(gate_files())
     return files
 
