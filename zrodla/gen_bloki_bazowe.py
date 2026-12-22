@@ -228,6 +228,9 @@ from tekstury_drzwi_bazowe import DOORS, icon as door_icon   # drzwi P2–P5, dw
 # na częściach bazowych blokuje AxonPlot, więc w świecie zawsze wyglądają jak poziom.
 SLAB_CARRIERS = {'p1': 'petrified_oak_slab', 'p2': 'waxed_cut_copper_slab', 'p3': 'waxed_exposed_cut_copper_slab',
                  'p4': 'waxed_weathered_cut_copper_slab', 'p5': 'waxed_oxidized_cut_copper_slab'}
+# Stopnie schodów (AxonPlot STAIRS_CARRIERS).
+STAIRS_CARRIERS = {'p1': 'purpur_stairs', 'p2': 'waxed_cut_copper_stairs', 'p3': 'waxed_exposed_cut_copper_stairs',
+                   'p4': 'waxed_weathered_cut_copper_stairs', 'p5': 'waxed_oxidized_cut_copper_stairs'}
 DOOR_CARRIERS = {'p2': 'waxed_copper_door', 'p3': 'waxed_exposed_copper_door',
                  'p4': 'waxed_weathered_copper_door', 'p5': 'waxed_oxidized_copper_door'}
 DOOR_Y = {'east': 0, 'south': 90, 'west': 180, 'north': 270}
@@ -336,6 +339,29 @@ def slab_blockstate(name):
     }}
 
 
+def stairs_blockstate(name):
+    """Jak vanilla: obrót według kierunku, narożniki (inner/outer) z osobnych modeli."""
+    variants = {}
+    for facing, y0 in DOOR_Y.items():
+        for half in ('bottom', 'top'):
+            for shape in ('straight', 'inner_left', 'inner_right', 'outer_left', 'outer_right'):
+                y = y0
+                if half == 'bottom' and shape.endswith('_left'):
+                    y += 270
+                elif half == 'top' and shape.endswith('_right'):
+                    y += 90
+                part = '' if shape == 'straight' else '_' + shape.split('_')[0]
+                v = {'model': 'axon:block/schody_%s%s' % (name, part)}
+                if half == 'top':
+                    v['x'] = 180
+                if y % 360:
+                    v['y'] = y % 360
+                if len(v) > 1:
+                    v['uvlock'] = True
+                variants['facing=%s,half=%s,shape=%s' % (facing, half, shape)] = v
+    return {'variants': variants}
+
+
 def door_blockstate(name):
     """Jak vanilla: obrót według kierunku, otwarte drzwi z zawiasem z lewej +90°, z prawej +270°."""
     variants = {}
@@ -432,7 +458,8 @@ def hammer_model():
 # Numery kształtów jak w BuildPlan.SHAPE_*.
 SHAPE_ICONS = {3: 'sciana', 4: 'okno', 5: 'framuga', 6: 'fundament', 7: 'podloga', 8: 'dach', 9: 'schody',
                10: 'niska_sciana', 11: 'podwojne_drzwi', 12: 'brama', 13: 'wlaz', 14: 'okiennice',
-               15: 'szerokie_okno', 16: 'szerokie_okiennice'}   # 16: tylko przedmiot z warsztatu, nie kształt planu
+               15: 'szerokie_okno', 16: 'schody_krecone', 17: 'naroznik_dachu', 18: 'szczyt_dachu',
+               99: 'szerokie_okiennice'}   # 99: tylko przedmiot z warsztatu, nie kształt planu
 
 
 def shape_cells(shape):
@@ -459,16 +486,25 @@ def shape_cells(shape):
         out = [(x, 0, z, 'full') for x in range(3) for z in range(3)]
     elif shape == 13:
         out = [(x, 0, z, 'trap' if (x, z) == (1, 1) else 'full') for x in range(3) for z in range(3)]
-    elif shape == 8:
+    elif shape in (8, 17, 18):
+        # stopnie po pół bloku na pełnych blokach (PieceShapes.roof)
         for x in range(3):
-            out += [(x, 0, 0, 'slab'), (x, 0, 1, 'slab_top'), (x, 1, 2, 'slab')]
+            for z in range(3):
+                halves = 1 + (z if shape == 8 else min(x, z) if shape == 17 else int(z == 1))
+                out += [(x, y, z, 'full') for y in range(halves // 2)]
+                if halves % 2:
+                    out.append((x, halves // 2, z, 'slab'))
+    elif shape == 16:
+        ring = [(0, 0), (0, 1), (0, 2), (1, 2), (2, 2), (2, 1), (2, 0), (1, 0)]
+        out = [(x, k // 2, z, 'slab_top' if k % 2 else 'slab') for k, (x, z) in enumerate(ring)]
+        out += [(1, y, 1, 'full') for y in range(4)]
     elif shape == 9:
         for x in range(3):
             for d in range(3):
-                out += [(x, d, 2 * d, 'slab'), (x, d, 2 * d + 1, 'slab_top')]   # półbloki: 6 w głąb, 3 w górę
+                out.append((x, d, d, 'stair'))   # bloki schodów: 3 w głąb, 3 w górę
     elif shape == 14:
         out = [(0, 0, 0, 'trap_up')]
-    elif shape == 16:
+    elif shape == 99:
         out = [(0, 0, 0, 'trap_up'), (1, 0, 0, 'trap_up')]
     return out
 
@@ -506,6 +542,9 @@ def shape_icon_model(shape, tier):
             el.append(box(x, y, z, x + 1, y + 1, z + 1, 'b', 's%d%d' % (x, y) if panel else None))
         elif kind == 'slab':
             el.append(box(x, y, z, x + 1, y + 0.5, z + 1, 'b'))
+        elif kind == 'stair':
+            el.append(box(x, y, z, x + 1, y + 0.5, z + 1, 'b'))
+            el.append(box(x, y + 0.5, z + 0.5, x + 1, y + 1, z + 1, 'b'))
         elif kind == 'slab_top':
             el.append(box(x, y + 0.5, z, x + 1, y + 1, z + 1, 'b'))
         elif kind == 'door':
@@ -655,6 +694,13 @@ def pliki():
         files['assets/axon/models/block/polblok_%s_top.json' % name] = j({'parent': 'minecraft:block/slab_top', 'textures': t})
         files['assets/axon/items/polblok_%s.json' % name] = j(
             {'model': {'type': 'minecraft:model', 'model': 'axon:block/polblok_' + name}})
+    for name, carrier in STAIRS_CARRIERS.items():
+        tex = 'axon:block/blok_bazowy/' + name
+        t = {'bottom': tex, 'top': tex, 'side': tex}
+        files['assets/minecraft/blockstates/%s.json' % carrier] = j(stairs_blockstate(name))
+        for part, parent in (('', 'stairs'), ('_inner', 'inner_stairs'), ('_outer', 'outer_stairs')):
+            files['assets/axon/models/block/schody_%s%s.json' % (name, part)] = j(
+                {'parent': 'minecraft:block/' + parent, 'textures': t})
     for name, carrier in DOOR_CARRIERS.items():
         top, bottom = DOORS[name]()
         files['assets/axon/textures/block/drzwi_bazowe/%s_top.png' % name] = png(top)
