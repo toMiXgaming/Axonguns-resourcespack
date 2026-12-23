@@ -149,6 +149,8 @@ def main():
     shaders = os.path.join(HERE, 'shadery_1_21_11')   # the same shaders in the 1.21.11 format (UBO blocks)
     for fn in sorted(os.listdir(shaders)):
         repl['axon_shadery_1_21_11/assets/minecraft/shaders/core/' + fn] = open(os.path.join(shaders, fn), 'rb').read()
+    from gen_warsztat_vanilla import pliki as warsztat_vanilla   # łuk, wędka, nożyce (gen_warsztat_vanilla.py)
+    repl.update(warsztat_vanilla())
     from dodaj_reaktor import reactor_files   # reaktor AxonPlot (gen_reactor.py)
     repl.update(reactor_files())
     # AXON-Structure: zrzut (gen_zrzut.py), przedmiot axon:zrzut z modelem axon:block/zrzut
