@@ -1,0 +1,28 @@
+AXON Shaders (Iris) - własne shadery serwera AXON, napisane od zera.
+Dla graczy serwera AXON, za darmo. Nie wolno ich sprzedawać.
+
+Instalacja: Iris (Fabric) na Minecraft 1.21-1.21.11. Wrzuć zip do folderu .minecraft/shaderpacks,
+w grze: Opcje > Ustawienia wideo > Pakiety shaderów > AXON Shaders. Paczka zasobów AXON zostaje włączona.
+
+Profile w menu: Low (najwięcej FPS), Medium (zalecany), High.
+
+Co jest w środku:
+- miękkie cienie słońca i księżyca, falujące rośliny i liście (także w cieniach),
+- woda z falami, odbiciami nieba i otoczenia, rozbłyskiem słońca,
+- niebo z ciepłym zachodem, chmury, gwiazdy, fazy Księżyca, mgła (gęstsza w deszczu, nisko rano i wieczorem),
+- żółta, nostalgiczna flara słońca, promienie słońca, poświata (bloom), winieta, ziarno,
+- zaokrąglone krawędzie bloków (tylko światłem, kształt bez zmian) i cień w narożnikach,
+- ciemne noce, w których lampy, pochodnie i światło z ręki naprawdę coś dają,
+- efekt małego życia (wyblakły obraz, pulsujące czerwone brzegi) i błysk przy trafieniu,
+- czerwone niebo podczas rajdu (sygnał z AxonScoreboard 1.9.1+).
+
+Zgodność z paczką AXON:
+- napisy, minimapa, kompas, /mapa, okna AxonOverlay/AxonItems, menu AxonGuns są rysowane logiką
+  shaderów paczki (rendertype_text) na osobnej warstwie (colortex7), nakładanej w final bez efektów,
+- przy otwartym pełnym oknie AXON (pora dnia 12000-12140) świat nie jest rysowany, widać tylko okno.
+
+Sygnał rajdu: serwer przesuwa czas gracza o 1 000 000 dni; pora dnia i faza Księżyca się nie zmieniają.
+Shader widzi worldDay >= 1000000. Opcja "Czerwone niebo rajdu: Zawsze (test)" pokazuje efekt bez rajdu.
+
+Budowanie (po zmianie shaderów napisów w paczce):
+  python3 shadery-iris/buduj_axon_shaders.py shadery-iris/AXON-Shaders zrodla/shadery AXON-Shaders.zip

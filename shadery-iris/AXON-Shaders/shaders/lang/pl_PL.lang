@@ -1,0 +1,84 @@
+# AXON Shaders: polski
+profile = Profil
+profile.LOW = §eLow
+profile.MEDIUM = §aMedium
+profile.HIGH = §bHigh
+profile.comment = Low: najwięcej FPS, bez odbić i flary. Medium: zalecany. High: dłuższe i ostrzejsze cienie, dokładniejsze odbicia i chmury.
+
+screen.SHADOWS = Cienie
+screen.LIGHTING = Oświetlenie
+screen.WORLD = Świat
+screen.WATER = Woda
+screen.SKY = Niebo i mgła
+screen.POST = Efekty ekranu
+screen.AXON = Serwer AXON
+
+option.shadowMapResolution = Rozdzielczość cieni
+option.shadowMapResolution.comment = Większa = ostrzejsze cienie, mniej FPS.
+option.shadowDistance = Zasięg cieni
+option.shadowDistance.comment = Do ilu bloków od gracza są cienie.
+option.SHADOW_SAMPLES = Jakość krawędzi cieni
+option.SHADOW_SAMPLES.comment = Więcej próbek = gładsze, miękkie krawędzie cieni.
+option.SHADOW_SOFTNESS = Miękkość cieni
+option.sunPathRotation = Nachylenie drogi słońca
+
+option.SUN_BRIGHTNESS = Jasność słońca
+option.AMBIENT_BRIGHTNESS = Jasność w cieniu
+option.BLOCKLIGHT_BRIGHTNESS = Jasność lamp i pochodni
+option.NIGHT_DARKNESS = Noce
+value.NIGHT_DARKNESS.0 = Jasne
+value.NIGHT_DARKNESS.1 = Ciemne
+value.NIGHT_DARKNESS.2 = Bardzo ciemne
+option.NIGHT_DARKNESS.comment = Przy ciemnych nocach lampy, pochodnie i światło w ręce naprawdę coś dają.
+option.HANDHELD_LIGHT = Światło z ręki
+option.HANDHELD_LIGHT.comment = Pochodnia, latarnia lub latarka w ręce oświetla otoczenie.
+option.ROUNDED_EDGES = Zaokrąglone krawędzie
+option.ROUNDED_EDGES.comment = Światło łagodnie zaokrągla krawędzie bloków, mniej kanciasto. Kształt bloków się nie zmienia.
+option.EDGE_ROUNDNESS = Szerokość zaokrąglenia
+option.EDGE_SHADING = Cień w narożnikach
+
+option.WAVING_PLANTS = Falująca trawa i kwiaty
+option.WAVING_LEAVES = Falujące liście
+option.WIND_STRENGTH = Siła wiatru
+
+option.WATER_REFLECTIONS = Odbicia w wodzie
+value.WATER_REFLECTIONS.0 = Tylko niebo
+value.WATER_REFLECTIONS.1 = Średnie
+value.WATER_REFLECTIONS.2 = Dokładne
+option.WATER_WAVES = Fale
+option.WATER_ALPHA = Przezroczystość wody
+
+option.CLOUDS = Chmury
+value.CLOUDS.0 = Wyłączone
+value.CLOUDS.1 = Zwykłe
+value.CLOUDS.2 = Szczegółowe
+option.STARS = Gwiazdy
+option.FOG_DENSITY = Gęstość mgły
+option.GODRAYS = Promienie słońca
+value.GODRAYS.0 = Wyłączone
+value.GODRAYS.1 = Zwykłe
+value.GODRAYS.2 = Dokładne
+option.GODRAYS_STRENGTH = Siła promieni
+
+option.BLOOM = Poświata (bloom)
+option.BLOOM.comment = Jasne miejsca (słońce, lampy, ogień, wybuchy) delikatnie świecą.
+option.BLOOM_STRENGTH = Siła poświaty
+option.LENS_FLARE = Flara słońca
+option.LENS_FLARE.comment = Ciepła, żółta flara, gdy patrzysz w stronę słońca.
+option.FLARE_STRENGTH = Siła flary
+option.VIGNETTE = Winieta
+option.VIGNETTE_STRENGTH = Siła winiety
+option.FILM_GRAIN = Ziarno
+option.EXPOSURE = Jasność obrazu
+option.SATURATION = Nasycenie kolorów
+option.WARM_GRADE = Ciepłe kolory
+option.WARM_GRADE.comment = Lekko żółtawe, nostalgiczne światła.
+
+option.LOW_HP_EFFECT = Efekt małego życia
+option.LOW_HP_EFFECT.comment = Przy małej ilości życia obraz blaknie, a brzegi pulsują na czerwono.
+option.HURT_FLASH = Błysk przy trafieniu
+option.RAID_SKY = Czerwone niebo rajdu
+value.RAID_SKY.0 = Wyłączone
+value.RAID_SKY.1 = Podczas rajdu
+value.RAID_SKY.2 = Zawsze (test)
+option.RAID_SKY.comment = Podczas rajdu niebo i światło robią się czerwone. Sygnał wysyła serwer.
