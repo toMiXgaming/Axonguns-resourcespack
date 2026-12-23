@@ -24,6 +24,7 @@ import json
 import math
 import os
 import random
+import zlib
 import sys
 import zipfile
 
@@ -281,7 +282,7 @@ def panel_image(name, tile):
             big.paste(tile, (a * 32, b * 32))
     px = big.load()
     # łagodna zmiana jasności po całej płycie, żeby powtórzenia kafla nie rzucały się w oczy
-    rnd = random.Random(hash(name) & 0xFFFF)
+    rnd = random.Random(zlib.crc32(name.encode()))   # hash() zmienia się przy każdym uruchomieniu
     gx, gy = rnd.uniform(-0.06, 0.06), rnd.uniform(-0.06, 0.06)
     for y in range(96):
         for x in range(96):
