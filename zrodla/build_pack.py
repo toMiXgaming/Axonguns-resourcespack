@@ -199,6 +199,8 @@ def main():
             zout.writestr(zi, data)
     sha = hashlib.sha1(open(DST, 'rb').read()).hexdigest()
     print('wrote', DST, 'sha1', sha, 'elements', report)
+    from usun_qa import patch as usun_qa   # broń QA, której AxonGuns nie używa (usun_qa.py)
+    usun_qa(DST)
     from atlas_bloku import patch as atlas_bloku   # tekstury z item/ użyte przez modele zwykłych bloków (atlas_bloku.py)
     atlas_bloku(DST)
     from wnetrze_bloku import patch as wnetrze_bloku   # szpary w piecu, beczkach i stole bez błękitu nieba (wnetrze_bloku.py)

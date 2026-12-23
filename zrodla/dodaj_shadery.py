@@ -75,6 +75,11 @@ def main():
                 dst.writestr(zi, data)
         shutil.move(tmp, path)
         print('zaktualizowano', zip_name, len(files), 'plików')
+        # paczki dla klientów starszych niż 1.21.11: bez śmieciowej broni QA i z aktualnymi modelami AxonPlot
+        from usun_qa import patch as usun_qa
+        usun_qa(path)
+        from gen_bloki_bazowe import patch as bloki_bazowe
+        bloki_bazowe(path)
     # AxonGuns daje klientom 1.21.11 osobny zip z shaderami w assets/ (bez nakładek): budujemy go od nowa
     import buduj_1_21_11
     buduj_1_21_11.main()
