@@ -75,7 +75,12 @@ bool axonUi2Vertex() {
     // margines na poświatę i cień poza pudełkiem
     float pad = kind == 0 || kind == 16 || kind >= 21 ? 0.0 : 8.0;
     vec2 local = mix(vec2(-pad), size + pad, cv);
-    gl_Position = axonUiClip(org + local, axonUi2Z(kind));
+    // Wierzch (np. dymek warsztatu nad kaflami): osobna encja w warstwie 200 bez przełączników. Głębia idzie
+    // według rodzaju, więc bez tego panel dymka leżałby pod kaflami (-0,9920) i robił w nich dziurę. Przesunięcie
+    // trzyma panel (-0,99305) przed kaflami i ramkami spodu (-0,9930), a całą warstwę za napisami (-0,9960).
+    float z = axonUi2Z(kind);
+    if (kind != 6 && lvl > 150.0 && lvl < 350.0) z -= 0.00255;
+    gl_Position = axonUiClip(org + local, z);
     axonHud = 24;
     axonHudLocal = local;
     axonHudBox = vec4(size, float(kind), float(state));
