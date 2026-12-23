@@ -246,6 +246,7 @@ Trzecia i czwarta partia mebli (szpital, koszary, warsztat, dom; nośniki to szu
 | Model | Co to | Blok w strukturze (`meble.bloki`) |
 |---|---|---|
 | `axon:krzeslo` | drewniane krzesło z tapicerką | `orange_glazed_terracotta` |
+| `axon:krzeslo_zniszczone` | to samo krzesło z wyłamanym oparciem (wariant zapasowy, np. dla co 4. krzesła; model w `zrodla/dekoracje_v4.zip`) | nieprzypisany |
 | `axon:stol` | stół | `yellow_glazed_terracotta` |
 | `axon:szafa` | dwudrzwiowa szafa (2 kratki) | `cyan_glazed_terracotta` |
 | `axon:lawka` | ławka parkowa | `blue_glazed_terracotta` |
