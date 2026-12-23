@@ -14,6 +14,14 @@ in vec4 glcolor;
 in vec3 viewPos;
 in vec3 normalView;
 flat in int blockId;
+#ifdef G_ENTITIES
+flat in vec4 axGsA;
+flat in vec4 axGsB;
+in vec2 axGsP;
+flat in int axGsMode;
+float GameTime;
+#include "/lib/axon/gs_f.glsl"
+#endif
 
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outData;
@@ -59,6 +67,26 @@ void main() {
     discard;
 #else
 
+#ifdef G_ENTITIES
+    if (axGsMode != 0) {
+        // okno AXON: ikonka/broń (kolor i światło z paczki) albo linia menu akcesoriów
+        outColor = vec4(0.0);
+        outData = vec4(0.0);
+        outLight = vec4(0.0);
+        if (axGsMode == 2) {
+            GameTime = float(worldTime) / 24000.0;
+            axonGsA = axGsA;
+            axonGsB = axGsB;
+            axonGsP = axGsP;
+            outAxon = axonGsLink();
+            if (outAxon.a < 0.004) discard;
+            return;
+        }
+        outAxon = texture(gtexture, texcoord) * glcolor;
+        if (outAxon.a < 0.1) discard;
+        return;
+    }
+#endif
 #ifdef G_BASIC
     vec4 albedo = glcolor;
 #else
