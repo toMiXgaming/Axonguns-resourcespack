@@ -107,7 +107,7 @@ void main() {
         return;
     }
     // Zwykła przezroczysta encja: dane cieniowania jadą w nieużywanych tu zmiennych AXON (limit varyingów).
-    gl_Position = axonOpen ? vec4(2.0, 2.0, 2.0, 1.0) : ax_pos;
+    gl_Position = (axonOpen && length(ax_vp.xyz) > AX_UI_RANGE) ? vec4(2.0, 2.0, 2.0, 1.0) : ax_pos;   // ikonki okna zostają
     axonCC.w = 0.0;
     texCoord0 = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     axonSm = ax_vp.xyz;
@@ -150,6 +150,11 @@ void main() {
     if (!(albedo.a > 0.1)) discard;
     vec3 lin = pow(albedo.rgb, vec3(2.2));
     lin = mix(lin, pow(entityColor.rgb, vec3(2.2)), entityColor.a);
+    if (axonOpen) {
+        // pełne okno AXON: przezroczysta ikonka przedmiotu na warstwie okna
+        outAxon = vec4(ax_uiItemShade(albedo.rgb, normalize(axonSpriteA[0].xyz)), albedo.a);
+        return;
+    }
     vec3 n = normalize(axonSpriteA[0].xyz);
     if (!gl_FrontFacing) n = -n;
     float sunVis;

@@ -19,7 +19,8 @@ Co jest w środku:
 Zgodność z paczką AXON:
 - napisy, minimapa, kompas, /mapa, okna AxonOverlay/AxonItems, menu AxonGuns są rysowane logiką
   shaderów paczki (rendertype_text) na osobnej warstwie (colortex7), nakładanej w final bez efektów,
-- przy otwartym pełnym oknie AXON (pora dnia 12000-12140) świat nie jest rysowany, widać tylko okno.
+- przy otwartym pełnym oknie AXON (pora dnia 12000-12140) świat nie jest rysowany, widać tylko okno;
+  przedmioty-ikonki stojące tuż przed kamerą (do 4 bloków) są rysowane na warstwie okna, z prostym cieniem jak w GUI.
 
 Sygnał rajdu: serwer przesuwa czas gracza o 1 000 000 dni; pora dnia i faza Księżyca się nie zmieniają.
 Shader widzi worldDay >= 1000000. Opcja "Czerwone niebo rajdu: Zawsze (test)" pokazuje efekt bez rajdu.

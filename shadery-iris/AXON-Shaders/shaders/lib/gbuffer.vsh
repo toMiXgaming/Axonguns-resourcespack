@@ -60,5 +60,10 @@ void main() {
 #if defined G_SKY || defined G_CLOUDS
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // niebo i chmury rysuje composite
 #endif
+#ifdef G_ENTITIES
+    // pełne okno AXON: przedmioty-ikonki stoją tuż przed kamerą, zostają (rysowane na warstwie okna)
+    if (axonOpen && length(vp.xyz) > AX_UI_RANGE) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#else
     if (axonOpen) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#endif
 }

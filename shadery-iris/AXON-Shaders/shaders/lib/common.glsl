@@ -41,6 +41,13 @@ uniform bool axonOpen;     // pełne okno AXON otwarte (pora dnia w oknie sygna�
 uniform float axonRaid;    // 0..1, rajd (sygnał z serwera: przesunięcie dnia gracza o 1 000 000 dni)
 
 const float AX_PI = 3.14159265;
+// Zasięg elementów pełnego okna AXON przed kamerą (napisy, pudełka, ikonki przedmiotów)
+const float AX_UI_RANGE = 4.0;
+// Ikonka przedmiotu w oknie AXON: prosty, stały cień jak w GUI, kolory ekranu (bez efektów)
+vec3 ax_uiItemShade(vec3 srgb, vec3 n) {
+    vec3 L = normalize(vec3(-0.35, 0.55, 1.0));
+    return srgb * (0.62 + 0.38 * max(dot(n, L), 0.0));
+}
 
 // ---------------------------------------------------------------- szum
 float ax_hash12(vec2 p) {
