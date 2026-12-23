@@ -564,3 +564,8 @@ I['uklad_czasowy'] = parse('''
 ''')
 
 ITEMS = {k: shade(v, seed=i, dark=0.85 if k == 'spring' else 0.72) for i, (k, v) in enumerate(I.items())}
+
+# Ikony v2 w 32x32 (axoncore/ikony32.py) zastępują stare 16x16; stare zostają w ITEMS16 do porównań.
+from .ikony32 import I32
+ITEMS16 = dict(ITEMS)
+ITEMS.update(I32)

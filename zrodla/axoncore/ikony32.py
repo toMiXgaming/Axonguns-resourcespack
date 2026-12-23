@@ -59,6 +59,13 @@ def mask_rect(x0, y0, x1, y1):
     return m
 
 
+def mask_rrect(x0, y0, x1, y1, r=1.5):
+    yy, xx = np.mgrid[0:N, 0:N] + 0.5
+    cx = np.clip(xx, x0 + r, x1 - r)
+    cy = np.clip(yy, y0 + r, y1 - r)
+    return (xx - cx) ** 2 + (yy - cy) ** 2 <= r * r + 0.01
+
+
 def mask_capsule(p0, p1, r):
     """Pręt / rura od p0 do p1 o promieniu r (w pikselach)."""
     yy, xx = np.mgrid[0:N, 0:N] + 0.5
@@ -260,21 +267,6 @@ def screw():
     return ic.render()
 
 
-def hqm():
-    ic = Icon(13)
-    top = mask_poly([(4, 15), (16, 9), (28, 13), (16, 19)])
-    front = mask_poly([(4, 15), (16, 19), (16, 25), (4, 21)])
-    side = mask_poly([(16, 19), (28, 13), (28, 19), (16, 25)])
-    ic.add(front, 'hqm', kind='flat', bias=-0.15)
-    ic.add(side, 'hqm', kind='flat', bias=-0.4)
-    ic.add(top, 'hqm', kind='flat', bias=0.35)
-    ic.line((8, 14), (15, 17), 'hqm', -1)          # połysk
-    ic.line((17, 11), (21, 13), 'hqm', -1)
-    for x, y in ((9, 20), (12, 21), (21, 19)):
-        ic.px(x, y, 'hqm', 1)
-    return ic.render()
-
-
 def metal_fragments():
     ic = Icon(17)
     shards = [[(5, 12), (11, 7), (14, 12), (9, 16)], [(15, 6), (21, 4), (23, 10), (17, 11)],
@@ -286,9 +278,290 @@ def metal_fragments():
     return ic.render()
 
 
+def ingot(ramp, seed, mark=None, glint=True):
+    ic = Icon(seed)
+    top = mask_poly([(4, 15), (16, 9), (28, 13), (16, 19)])
+    front = mask_poly([(4, 15), (16, 19), (16, 25), (4, 21)])
+    side = mask_poly([(16, 19), (28, 13), (28, 19), (16, 25)])
+    ic.add(front, ramp, kind='flat', bias=-0.15)
+    ic.add(side, ramp, kind='flat', bias=-0.4)
+    ic.add(top, ramp, kind='flat', bias=0.35)
+    if glint:
+        ic.line((8, 14), (15, 17), ramp, -1)
+        ic.line((17, 11), (21, 13), ramp, -1)
+    if mark:          # wybity znak na wierzchu
+        for x, y in mark:
+            ic.px(x, y, ramp, 1)
+    return ic
+
+
+def hqm():
+    ic = ingot('hqm', 13)
+    for x, y in ((9, 20), (12, 21), (21, 19)):
+        ic.px(x, y, 'hqm', 1)
+    return ic.render()
+
+
+def steel():
+    ic = ingot('iron', 19, mark=[(14, 13), (15, 13), (16, 13), (15, 14), (15, 12), (18, 14), (19, 14)])
+    ic.px(10, 21, 'rust', 2); ic.px(24, 17, 'rust', 3)
+    return ic.render()
+
+
+def scrap():
+    ic = Icon(21)
+    ic.add(mask_poly([(3, 20), (10, 12), (20, 14), (27, 9), (29, 18), (21, 26), (9, 27)]), 'rust', bevel=1.6)
+    ic.add(mask_poly([(6, 21), (11, 16), (19, 18), (17, 22), (9, 24)]), 'iron', bevel=1.0, bias=-0.1)   # odkryta blacha
+    ic.add(mask_gear(10.5, 9.5, 7.0, 8, depth=2.0, hole=2.0, phase=0.3), 'steel', bevel=1.8)
+    ic.add(mask_capsule((20, 25), (27, 21), 1.8), 'steel', kind='cyl', axis=(7, -4))
+    ic.add(mask_rrect(18, 23, 22, 28, 1.0), 'dsteel', bevel=1.0)
+    for x, y in ((14, 20), (22, 15), (25, 13)):
+        ic.px(x, y, 'rust', 0)
+    return ic.render()
+
+
+def gunpowder():
+    ic = Icon(23)
+    ic.add(mask_ellipse(16, 23, 12.5, 6.0) | mask_poly([(6, 22), (16, 9), (26, 22)]), 'powder', bevel=4.0, bias=0.2)
+    r = random.Random(4)
+    for _ in range(26):
+        x, y = r.randint(7, 25), r.randint(13, 27)
+        ic.px(x, y, 'powder', r.choice([0, -1, 4]))
+    for x, y in ((5, 28), (27, 27), (9, 29), (24, 29)):
+        ic.add(mask_rect(x, y, x + 1, y + 1), 'powder', kind='flat', rim=False)
+    return ic.render()
+
+
+def cloth():
+    ic = Icon(29)
+    ic.add(mask_rrect(4, 15, 28, 27, 3), 'cloth', bevel=2.5, bias=-0.1)
+    ic.add(mask_rrect(5, 8, 27, 19, 3), 'cloth', bevel=2.5, bias=0.05)
+    for x in range(7, 26, 2):                      # szew
+        ic.px(x, 10, 'cloth', 1)
+    for y in (13, 21):
+        ic.line((7, y), (25, y + 1), 'cloth', 2)
+    ic.add(mask_rect(14, 7, 18, 28), 'olive', kind='flat', bias=0.0)   # sznurek / opaska
+    return ic.render()
+
+
+def stock():
+    ic = Icon(31)
+    ic.add(mask_poly([(3, 9), (20, 13), (29, 13), (29, 18), (20, 19), (9, 26), (3, 26)]), 'wood', bevel=2.2)
+    ic.add(mask_rrect(2, 8, 5, 27, 1.0), 'dsteel', bevel=1.0)        # stopka
+    ic.add(mask_rect(26, 12, 30, 19), 'dsteel', kind='flat')        # okucie
+    for k in range(3):
+        ic.line((9 + k * 3, 14 + k), (13 + k * 3, 15 + k), 'wood', 1)
+    ic.px(23, 16, 'brass', 3); ic.px(24, 16, 'brass', 2)
+    return ic.render()
+
+
+def rivet():
+    ic = Icon(37)
+    for cx, cy in ((10, 10), (22, 10), (10, 22), (22, 22)):
+        ic.add(mask_rect(cx - 1, cy, cx + 2, cy + 6), 'dsteel', kind='cyl', axis=(0, 1))
+        ic.add(mask_ellipse(cx + 0.5, cy + 0.5, 4.2, 3.2), 'steel', bevel=2.2, bias=0.1)
+    return ic.render()
+
+
+def silencer():
+    ic = Icon(41)
+    ax = (1, -1)
+    ic.add(mask_capsule((6, 26), (24, 8), 4.4), 'dsteel', kind='cyl', axis=ax)
+    for k in range(5):
+        c = (10 + k * 3.3, 22 - k * 3.3)
+        ic.line((c[0] - 3, c[1] - 3), (c[0] + 3, c[1] + 3), 'dsteel', 1)
+    ic.add(mask_ellipse(25.5, 6.5, 2.4, 2.4), 'dsteel', kind='flat', bias=-0.8, rim=False)
+    ic.add(mask_capsule((4, 28), (6, 26), 3.0), 'steel', kind='cyl', axis=ax)     # gwint
+    return ic.render()
+
+
+def scope():
+    ic = Icon(43)
+    ax = (1, -1)
+    ic.add(mask_capsule((7, 24), (24, 7), 3.2), 'dsteel', kind='cyl', axis=ax)
+    ic.add(mask_capsule((4, 27), (8, 23), 4.6), 'dsteel', kind='cyl', axis=ax, bias=0.1)
+    ic.add(mask_capsule((22, 9), (26, 5), 4.6), 'dsteel', kind='cyl', axis=ax, bias=0.1)
+    ic.add(mask_ellipse(27, 4.5, 2.6, 2.6), 'hqm', kind='flat', bias=0.2)      # soczewka
+    ic.px(26, 4, 'hqm', -1)
+    for c in ((12, 19), (18, 13)):                     # montaż
+        ic.add(mask_rect(c[0] + 1, c[1] + 2, c[0] + 4, c[1] + 6), 'steel', kind='flat', bias=-0.2)
+    ic.add(mask_rect(15, 15, 18, 18), 'steel', bevel=1.0)          # pokrętło
+    return ic.render()
+
+
+def gun_body(seed, length, grip=True, mag=None, stock_w=0, wood=None, rail=False, barrel=0, xs=None, scope=False):
+    """Korpus broni z boku (lufa w prawo): zamek, chwyt, spust, opcjonalnie magazynek, kolba, drewno."""
+    ic = Icon(seed)
+    x0 = 16 - length // 2 if xs is None else xs
+    x1 = x0 + length
+    if stock_w:
+        ic.add(mask_poly([(1, 10), (x0 + 1, 11), (x0 + 1, 17), (5, 21), (1, 21)]), wood or 'dsteel', bevel=1.6)
+    if grip:
+        ic.add(mask_poly([(x0 + 3, 15), (x0 + 9, 15), (x0 + 8, 27), (x0 + 2, 27)]), 'dsteel', bevel=1.6, bias=-0.05)
+        ic.add(mask_rect(x0 + 9, 16, x0 + 14, 17), 'dsteel', kind='flat')
+        ic.add(mask_rect(x0 + 13, 16, x0 + 14, 21), 'dsteel', kind='flat')
+        ic.add(mask_rect(x0 + 9, 20, x0 + 14, 21), 'dsteel', kind='flat')
+    if mag:
+        ic.add(mask_poly([(mag, 15), (mag + 4, 15), (mag + 6, 27), (mag + 2, 27)]), 'dsteel', bevel=1.2, bias=-0.15)
+    ic.add(mask_rrect(x0, 9, x1, 16, 1.0), 'steel', bevel=2.0)
+    if wood:
+        ic.add(mask_rrect(x1 - 9, 12, x1 - 1, 17, 1.0), wood, bevel=1.4)
+    if barrel:
+        ic.add(mask_rect(x1, 11, min(N, x1 + barrel), 13), 'dsteel', kind='cyl', axis=(1, 0))
+    if rail:
+        for x in range(x0 + 2, x1 - 1, 2):
+            ic.add(mask_rect(x, 7, x + 1, 9), 'dsteel', kind='flat', rim=False)
+    if scope:
+        ic.add(mask_capsule((x0 + 4, 5), (x0 + 13, 5), 2.0), 'dsteel', kind='cyl', axis=(1, 0))
+        ic.add(mask_rect(x0 + 13, 3, x0 + 15, 8), 'dsteel', kind='flat')
+        ic.px(x0 + 14, 5, 'hqm', -1)
+    ic.line((x0 + 2, 11), (x1 - 3, 11), 'steel', -1)
+    ic.add(mask_rect(x0 + length // 2, 12, x0 + length // 2 + 4, 14), 'dsteel', kind='flat', bias=-0.5, rim=False)  # okno wyrzutu
+    return ic.render()
+
+
+def pump_mechanism():
+    ic = Icon(47)
+    ic.add(mask_rect(2, 13, 30, 16), 'dsteel', kind='cyl', axis=(1, 0))            # rura magazynka
+    ic.add(mask_rect(2, 9, 30, 12), 'steel', kind='cyl', axis=(1, 0))              # lufa
+    ic.add(mask_rrect(9, 12, 23, 20, 2.0), 'wood', bevel=2.0)                       # czółenko
+    for x in range(11, 22, 2):
+        ic.line((x, 14), (x, 18), 'wood', 1)
+    ic.add(mask_rect(5, 12, 7, 18), 'steel', kind='flat')
+    ic.add(mask_rect(25, 12, 27, 18), 'steel', kind='flat')
+    return ic.render()
+
+
+def rusty_tools():
+    ic = Icon(53)
+    # klucz płaski
+    ic.add(mask_capsule((7, 25), (22, 10), 2.2), 'rust', kind='cyl', axis=(1, -1))
+    ic.add(mask_ellipse(24, 8, 5, 5) & ~mask_poly([(24, 8), (31, 1), (31, 8)]), 'rust', bevel=1.6)
+    ic.add(mask_ellipse(6, 26, 3.4, 3.4) & ~mask_ellipse(6, 26, 1.5, 1.5), 'rust', bevel=1.2)
+    # śrubokręt
+    ic.add(mask_capsule((10, 7), (20, 17), 1.0), 'iron', kind='cyl', axis=(1, 1))
+    ic.add(mask_capsule((20, 17), (27, 24), 2.4), 'red', kind='cyl', axis=(1, 1))
+    for x, y in ((12, 20), (17, 15), (22, 9)):
+        ic.px(x, y, 'iron', 2)
+    return ic.render()
+
+
+def repair_kit():
+    ic = Icon(59)
+    ic.add(mask_rrect(3, 10, 29, 27, 2.5), 'olive', bevel=2.2)
+    ic.add(mask_rect(3, 15, 29, 16), 'olive', kind='flat', bias=-0.5, rim=False)
+    ic.add(mask_rrect(11, 5, 21, 11, 2) & ~mask_rect(13, 7, 19, 11), 'dsteel', bevel=1.0)   # rączka
+    for x0 in (5, 25):
+        ic.add(mask_rect(x0, 14, x0 + 2, 18), 'steel', kind='flat')            # zatrzaski
+    # klucz na wieku (żółty szablon)
+    ic.line((11, 24), (20, 18), 'sulfur', 3)
+    ic.line((12, 24), (21, 18), 'sulfur', 2)
+    ic.add(mask_ellipse(21.5, 17.5, 2.0, 2.0), 'sulfur', kind='flat', bias=0.2)
+    return ic.render()
+
+
+def tech_notes():
+    ic = Icon(61)
+    ic.add(mask_rrect(5, 3, 26, 29, 1.5), 'paper', bevel=1.6, bias=-0.2)
+    ic.add(mask_rect(8, 5, 26, 27), 'cloth', kind='flat', bias=0.45)          # kartki
+    for y in range(9, 26, 3):
+        ic.line((10, y), (23, y), 'paper', 1)
+    for y in range(5, 28, 3):                                                 # spirala
+        ic.add(mask_rect(4, y, 7, y + 1), 'steel', kind='flat', rim=False)
+    ic.add(mask_rect(20, 1, 22, 9), 'red', kind='flat')                          # zakładka
+    ic.line((11, 15), (16, 15), 'red', 2)
+    return ic.render()
+
+
+def blueprint():
+    ic = Icon(67)
+    ic.add(mask_rect(5, 5, 27, 27), 'paper', kind='flat', bias=-0.1)
+    ic.add(mask_capsule((4, 5), (28, 5), 2.6), 'paper', kind='cyl', axis=(1, 0), bias=0.1)   # zwój u góry
+    ic.add(mask_capsule((4, 27), (28, 27), 2.6), 'paper', kind='cyl', axis=(1, 0), bias=0.0)
+    for x, y, w, h in ((9, 10, 9, 6), (20, 12, 4, 8), (9, 19, 7, 4)):
+        ic.line((x, y), (x + w, y), 'paper', -1); ic.line((x, y + h), (x + w, y + h), 'paper', -1)
+        ic.line((x, y), (x, y + h), 'paper', -1); ic.line((x + w, y), (x + w, y + h), 'paper', -1)
+    ic.line((18, 13), (20, 13), 'paper', -1)
+    return ic.render()
+
+
+def korpus_granatu():
+    ic = Icon(71)
+    ic.add(mask_ellipse(16, 18, 9, 10.5), 'olive', bevel=4.0)
+    for y in (12, 17, 22):
+        ic.line((8, y), (24, y), 'olive', 1)
+    for x in (12, 16, 20):
+        ic.line((x, 9), (x, 27), 'olive', 1)
+    ic.add(mask_rect(13, 4, 19, 9), 'dsteel', bevel=1.0)
+    ic.add(mask_ellipse(16, 4, 3, 1.5), 'dsteel', kind='flat', bias=-0.6, rim=False)   # otwór na zapalnik
+    return ic.render()
+
+
+def zapalnik():
+    ic = Icon(73)
+    ic.add(mask_poly([(14, 8), (18, 8), (26, 26), (23, 28)]), 'olive', bevel=1.2)        # łyżka
+    ic.add(mask_rrect(11, 8, 20, 18, 1.5), 'iron', bevel=1.6)                               # korpus
+    ic.add(mask_rect(13, 18, 18, 25), 'brass', kind='cyl', axis=(0, 1))                    # gwint
+    for y in (19, 21, 23):
+        ic.line((13, y), (17, y), 'brass', 1)
+    ring = mask_ellipse(7.5, 9, 5, 5) & ~mask_ellipse(7.5, 9, 3.4, 3.4)
+    ic.add(ring, 'steel', bevel=1.0)                                                       # zawleczka
+    ic.add(mask_rect(10, 11, 13, 12), 'steel', kind='flat')
+    return ic.render()
+
+
+def plastik():
+    ic = Icon(79)
+    ic.add(mask_rrect(3, 9, 29, 25, 1.5), 'cloth', bevel=1.8, bias=-0.05)
+    ic.add(mask_rect(3, 13, 29, 21), 'olive', kind='flat', bias=0.0)          # owijka
+    for x in (8, 15, 22):                                                    # „napisy” na owijce
+        ic.add(mask_rect(x, 15, x + 4, 16), 'olive', kind='flat', bias=0.5, rim=False)
+        ic.add(mask_rect(x, 18, x + 3, 19), 'olive', kind='flat', bias=0.5, rim=False)
+    for y in (12, 22):
+        ic.line((3, y), (28, y), 'cloth', 1)
+    return ic.render()
+
+
+def uklad_czasowy():
+    ic = Icon(83)
+    ic.add(mask_rrect(4, 6, 28, 22, 1.5), 'olive', bevel=1.4, bias=-0.25)          # płytka
+    ic.add(mask_rect(8, 9, 24, 16), 'powder', kind='flat', bias=-0.6)            # wyświetlacz
+    for i, x in enumerate((9, 13, 18, 22)):                                      # cyfry LED
+        ic.add(mask_rect(x, 10, x + 2, 15) & ~mask_rect(x, 12, x + 1, 13) if i % 2 else mask_rect(x, 10, x + 2, 15),
+               'red', kind='flat', bias=0.5, rim=False)
+    ic.add(mask_rect(16, 11, 17, 12) | mask_rect(16, 13, 17, 14), 'red', kind='flat', bias=0.5, rim=False)
+    for x in (8, 12, 20):
+        ic.add(mask_rect(x, 18, x + 2, 20), 'dsteel', kind='flat')               # układy
+    for x0, ramp in ((10, 'red'), (16, 'paper'), (22, 'sulfur')):               # kable
+        ic.add(mask_capsule((x0, 22), (x0 - 3, 29), 1.0), ramp, kind='cyl', axis=(-3, 7))
+    return ic.render()
+
+
 I32['gears'] = gears()
 I32['spring'] = spring()
 I32['pipe'] = pipe()
 I32['screw'] = screw()
 I32['hqm'] = hqm()
 I32['metal_fragments'] = metal_fragments()
+I32['steel'] = steel()
+I32['scrap'] = scrap()
+I32['gunpowder'] = gunpowder()
+I32['cloth'] = cloth()
+I32['stock'] = stock()
+I32['rivet'] = rivet()
+I32['silencer'] = silencer()
+I32['scope'] = scope()
+I32['body_pistol'] = gun_body(89, 16, barrel=0)
+I32['pump_mechanism'] = pump_mechanism()
+I32['body_smg'] = gun_body(97, 17, mag=16, barrel=4, xs=5)
+I32['body_semi'] = gun_body(101, 20, mag=15, wood='wood', barrel=6, xs=3)
+I32['body_rifle'] = gun_body(103, 19, mag=17, stock_w=1, rail=True, barrel=6, xs=7)
+I32['body_sniper'] = gun_body(107, 19, stock_w=1, wood='olive', barrel=8, xs=6, scope=True)
+I32['rusty_tools'] = rusty_tools()
+I32['repair_kit'] = repair_kit()
+I32['tech_notes'] = tech_notes()
+I32['blueprint'] = blueprint()
+I32['korpus_granatu'] = korpus_granatu()
+I32['zapalnik'] = zapalnik()
+I32['plastik'] = plastik()
+I32['uklad_czasowy'] = uklad_czasowy()
