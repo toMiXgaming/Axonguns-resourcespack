@@ -806,25 +806,53 @@ def _turret_box(fr, to, tex):
             'faces': {f: {'uv': [0, 0, min(16, w), min(16, h)], 'texture': '#' + tex} for f, (w, h) in size.items()}}
 
 
+def _turned(box, axis, angle, origin):
+    box['rotation'] = {'angle': angle, 'axis': axis, 'origin': origin}
+    return box
+
+
 def _turret_stojak():
-    return [_turret_box([3, 0, 3], [13, 1.5, 13], 'ciemna'),
-            _turret_box([1, 0, 1], [4, 1, 4], 'stal'), _turret_box([12, 0, 1], [15, 1, 4], 'stal'),
-            _turret_box([1, 0, 12], [4, 1, 15], 'stal'), _turret_box([12, 0, 12], [15, 1, 15], 'stal'),
-            _turret_box([6.5, 1.5, 6.5], [9.5, 10, 9.5], 'stal'),
-            _turret_box([5, 10, 5], [11, 12, 11], 'ciemna')]
+    """Czworonóg: cztery skośne nogi ze stopami i słupek, na którym siedzą widełki (wierzch na y = 12)."""
+    out = [_turret_box([6.5, 6, 6.5], [9.5, 11, 9.5], 'stal'), _turret_box([5, 11, 5], [11, 12, 11], 'ciemna')]
+    for axis, angle, fr, to in (('z', 45, [7, -1.9, 7], [9, 8, 9]), ('z', -45, [7, -1.9, 7], [9, 8, 9]),
+                                ('x', 45, [7, -1.9, 7], [9, 8, 9]), ('x', -45, [7, -1.9, 7], [9, 8, 9])):
+        out.append(_turned(_turret_box(fr, to, 'stal'), axis, angle, [8, 8, 8]))
+    for x, z in ((0, 6.5), (13, 6.5), (6.5, 0), (6.5, 13)):
+        out.append(_turret_box([x, 0, z], [x + 3, 1, z + 3], 'ciemna'))
+    return out
 
 
-def _turret_glowica(dy=0, lufa=True):
-    parts = [([4, 4, 5], [12, 11, 13], 'stal'),             # korpus
-             ([5, 11, 6], [11, 12, 12], 'ciemna'),          # pokrywa
-             ([7, 6.5, -5], [9, 8.5, 5], 'ciemna'),         # lufa
-             ([6.5, 6, -6.5], [9.5, 9, -4.5], 'stal'),      # tłumik płomienia
-             ([12, 4.5, 6], [15.5, 10, 12], 'naboje'),      # skrzynka z taśmą
-             ([3, 5, 6], [4, 10, 12], 'ciemna'),            # osłona
-             ([5, 8.5, 4.4], [7, 10.5, 5], 'soczewka')]     # czujnik
-    if not lufa:                                            # z włożoną bronią lufą jest sama broń
-        parts = [p for p in parts if p[0][2] >= 4]
+# Widełki (obracają się w poziomie). Oś pochylania broni leży na y = 12, czyli 1/4 bloku nad bytem głowicy;
+# ramiona stoją na x = ±3 od środka, pod bronią jest 6/16 bloku miejsca na magazynek i chwyt.
+
+
+def _turret_glowica(dy=0, z_bronia=False):
+    parts = [([3, 4, 5], [13, 6, 11], 'ciemna'),             # obrotnica (z dwóch płyt, prawie okrągła)
+             ([5, 4, 3], [11, 6, 13], 'ciemna'),
+             ([4, 6, 6], [12, 7, 10], 'stal'),               # mostek widełek
+             ([4, 7, 6.5], [5, 13, 9.5], 'stal'),            # ramię lewe
+             ([11, 7, 6.5], [12, 13, 9.5], 'stal'),          # ramię prawe
+             ([3.2, 11, 7], [4, 13, 9], 'ciemna'),           # śruba osi
+             ([6, 6, 10], [10, 8, 13], 'stal'),              # silnik obrotu
+             ([12, 6, 6], [15, 10, 10.5], 'naboje'),         # skrzynka z amunicją (nisko, broni nie zasłania)
+             ([3.5, 6, 3.5], [6, 8.5, 6], 'ciemna'),         # czujnik
+             ([4.1, 6.6, 2.9], [5.4, 7.9, 3.5], 'soczewka')]
+    if not z_bronia:                                         # puste uchwyty czekają na broń
+        parts += [([5, 11, 7], [6.5, 13, 9], 'ciemna'), ([9.5, 11, 7], [11, 13, 9], 'ciemna')]
     return [_turret_box([f[0], f[1] + dy, f[2]], [t[0], t[1] + dy, t[2]], tex) for f, t, tex in parts]
+
+
+def _turret_uchwyt(hw):
+    """Szczęki ściskające broń o połówce szerokości hw, czop do lewego ramienia i taśma ze skrzynki.
+    Środek modelu (8, 8, 8) to oś pochylania, więc te części pochylają się razem z bronią."""
+    out = [_turret_box([8 - hw - 0.8, 6.5, 6.5], [8 - hw, 9.5, 9.5], 'ciemna'),
+           _turret_box([8 + hw, 6.5, 6.5], [8 + hw + 0.8, 9.5, 9.5], 'ciemna')]
+    if hw + 0.8 < 3:
+        out.append(_turret_box([5, 7.25, 7.25], [8 - hw - 0.8, 8.75, 8.75], 'stal'))
+    # taśma: od broni nad prawym ramieniem i w dół do skrzynki
+    out.append(_turret_box([min(8 + hw + 0.8, 12.3), 7.3, 7.2], [13.8, 8.5, 8.8], 'naboje'))
+    out.append(_turret_box([12.4, 6, 7.2], [13.8, 7.3, 8.8], 'naboje'))
+    return out
 
 
 def wiezyczka_model(elements, gui_scale, gui_shift):
@@ -866,8 +894,8 @@ def wiezyczka_files():
     files = {'assets/axon/textures/item/wiezyczka_%s.png' % n: png(img) for n, img in tex_wiezyczka().items()}
     for name, model in (('wiezyczka_stojak', wiezyczka_model(_turret_stojak(), 0.6, 0)),
                         ('wiezyczka_glowica', wiezyczka_model(_turret_glowica(), 0.6, 0)),
-                        ('wiezyczka_glowica_bez_lufy', wiezyczka_model(_turret_glowica(lufa=False), 0.6, 0)),
-                        ('wiezyczka', wiezyczka_model(_turret_stojak() + _turret_glowica(7), 0.55, -1.5))):
+                        ('wiezyczka_glowica_bez_lufy', wiezyczka_model(_turret_glowica(z_bronia=True), 0.6, 0)),
+                        ('wiezyczka', wiezyczka_model(_turret_stojak() + _turret_glowica(8), 0.5, -1.5))):
         files['assets/axon/models/item/%s.json' % name] = j(model)
         files['assets/axon/items/%s.json' % name] = j({'model': {'type': 'minecraft:model', 'model': 'axon:item/' + name}})
     files['assets/axon/textures/item/schemat_wiezyczka.png'] = png(tex_schemat_wiezyczki())
@@ -879,10 +907,10 @@ def wiezyczka_files():
 
 
 # ------------------------------------------------------------------ broń na wieżyczce
-# AxonPlot kładzie na głowicy kopię włożonej broni z item_model axon:wiezyczka_bron (ItemDisplay, HEAD).
+# AxonPlot wkłada w widełki kopię włożonej broni z item_model axon:wiezyczka_bron (ItemDisplay, HEAD).
 # Definicję buduje się z axon:bron, który już jest w paczce: te same skiny i dodatki, ale bez celowania
-# i klawiszy gracza. Każdy model dostaje owijkę z display „head”: broń leży na wieżyczce lufą do przodu.
-TURRET_GUN_MIN, TURRET_GUN_MAX = 11.0, 20.0      # długość broni na wieżyczce w 1/16 bloku
+# i klawiszy gracza. Każdy model dostaje owijkę z display „head”, a do broni dochodzi uchwyt i podajnik.
+TURRET_GUN_MIN, TURRET_GUN_MAX = 9.0, 19.0      # długość broni na wieżyczce w 1/16 bloku
 
 
 def _pack_model(zin, names, ref):
@@ -935,11 +963,12 @@ def _element_corners(e):
 
 
 def turret_gun_transform(elements, display):
-    """Display „head” tak, żeby broń leżała na głowicy lufą w przód (-Z) i miała czytelny rozmiar.
+    """Display „head” tak, żeby broń siedziała w widełkach: lufa w przód (-Z), oś lufy na osi pochylania,
+    środek ciężkości nad słupkiem. Zwraca też połówkę szerokości broni w miejscu uchwytu.
     Kierunek lufy w modelu mówi obrót w trzeciej osobie: ±90° = lufa wzdłuż ±X, inaczej wzdłuż -Z."""
-    points = [p for e in elements for p in _element_corners(e)]
-    lo = [min(p[i] for p in points) for i in range(3)]
-    hi = [max(p[i] for p in points) for i in range(3)]
+    boxes = [_element_corners(e) for e in elements]
+    lo = [min(p[i] for c in boxes for p in c) for i in range(3)]
+    hi = [max(p[i] for c in boxes for p in c) for i in range(3)]
     ext = [hi[i] - lo[i] for i in range(3)]
     yaw = (display.get('thirdperson_righthand') or {}).get('rotation', [0, 0, 0])[1]
     if abs(abs(yaw) - 90) < 30:
@@ -951,15 +980,33 @@ def turret_gun_transform(elements, display):
     length = max(ext[axis], 0.9 * ext[1])
     target = min(TURRET_GUN_MAX, max(TURRET_GUN_MIN, length * 1.1))
     scale = round(min(4.0, target / length), 3)
-    c = [(lo[i] + hi[i]) / 2 - 8 for i in range(3)]
     s, co = {90: (1, 0), -90: (-1, 0), 0: (0, 1)}[turn]
-    rotated = [co * c[0] + s * c[2], c[1], -s * c[0] + co * c[2]]
-    # tył broni nad tyłem głowicy (z = +4), spód tuż pod wierzchem pokrywy (y = +3). Wysoka broń (długi
-    # magazynek, chwyt) schodzi w głowicę, żeby góra nie wystawała ponad +10
-    half = scale * ext[1] / 2
-    want = [0.0, min(3 + half, 10 - half), 4 - scale * ext[axis] / 2]
-    shift = [round(max(-80, min(80, want[i] - scale * rotated[i])), 2) for i in range(3)]
-    return {'rotation': [0, turn, 0], 'translation': shift, 'scale': [scale] * 3}
+
+    def place(p):
+        x, y, z = (p[0] - 8) * scale, (p[1] - 8) * scale, (p[2] - 8) * scale
+        return (co * x + s * z, y, -s * x + co * z)
+
+    parts = []
+    for element, corners in zip(elements, boxes):
+        placed = [place(p) for p in corners]
+        size = [abs(element['to'][i] - element['from'][i]) for i in range(3)]
+        volume = max(0.05, size[0]) * max(0.05, size[1]) * max(0.05, size[2])
+        parts.append((volume, [min(p[i] for p in placed) for i in range(3)],
+                      [max(p[i] for p in placed) for i in range(3)]))
+
+    def mean(chosen, i):
+        return sum(v * (a[i] + b[i]) / 2 for v, a, b in chosen) / sum(v for v, _, _ in chosen)
+
+    front = min(a[2] for _, a, _ in parts)
+    bore = mean([p for p in parts if p[1][2] <= front + 1.5], 1)      # oś lufy przy wylocie
+    weight = mean(parts, 2)
+    side = (min(a[0] for _, a, _ in parts) + max(b[0] for _, _, b in parts)) / 2
+    held = [p for p in parts if p[1][2] < weight + 1.5 and p[2][2] > weight - 1.5
+            and p[1][1] < bore + 1.5 and p[2][1] > bore - 1.5] or parts
+    half = max(max(abs(a[0] - side), abs(b[0] - side)) for _, a, b in held)
+    half = max(0.5, min(4.0, round(half * 2) / 2))
+    shift = [round(max(-80, min(80, -v)), 2) for v in (side, bore, weight)]
+    return {'rotation': [0, turn, 0], 'translation': shift, 'scale': [scale] * 3}, half
 
 
 def turret_gun_files(zin):
@@ -972,6 +1019,13 @@ def turret_gun_files(zin):
         key = hashlib.md5((ref + json.dumps(xf, sort_keys=True)).encode()).hexdigest()[:12]
         files['assets/axon/models/wiezyczka_bron/%s.json' % key] = j({'parent': ref, 'display': {'head': xf}})
         return 'axon:wiezyczka_bron/' + key
+
+    def holder(half):
+        name = 'wiezyczka_uchwyt_%d' % round(half * 2)
+        model = wiezyczka_model(_turret_uchwyt(half), 0.6, 0)
+        del model['display']                        # bez „head”: stoi dokładnie na osi pochylania
+        files['assets/axon/models/item/%s.json' % name] = j(model)
+        return {'type': 'minecraft:model', 'model': 'axon:item/' + name}
 
     def walk(node, xf):
         t = node['type'].split(':')[-1]
@@ -988,8 +1042,12 @@ def turret_gun_files(zin):
                 threshold = e['threshold']
                 if threshold not in transforms:
                     elements, display = _resolve_model(zin, names, _first_model(e['model']))
-                    transforms[threshold] = turret_gun_transform(elements, display) if elements else None
-                entries.append(dict(e, model=walk(e['model'], transforms[threshold])))
+                    transforms[threshold] = turret_gun_transform(elements, display) if elements else (None, None)
+                xf_gun, half = transforms[threshold]
+                model = walk(e['model'], xf_gun)
+                if xf_gun is not None:
+                    model = {'type': 'minecraft:composite', 'models': [model, holder(half)]}
+                entries.append(dict(e, model=model))
             out = dict(node, entries=entries)
             if 'fallback' in node:
                 out['fallback'] = walk(node['fallback'], None)
