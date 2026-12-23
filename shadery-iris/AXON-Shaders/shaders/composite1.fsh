@@ -17,7 +17,9 @@ void main() {
         vec4 sc = gbufferProjection * vec4(shadowLightPosition, 1.0);
         if (sc.w > 0.0) {
             vec2 ss = sc.xy / sc.w * 0.5 + 0.5;
-#if GODRAYS == 2
+#if GODRAYS >= 3
+            const int N = 48;
+#elif GODRAYS == 2
             const int N = 32;
 #else
             const int N = 16;

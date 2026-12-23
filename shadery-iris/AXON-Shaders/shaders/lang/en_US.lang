@@ -3,7 +3,8 @@ profile = Profile
 profile.LOW = §eLow
 profile.MEDIUM = §aMedium
 profile.HIGH = §bHigh
-profile.comment = Low: best FPS, no reflections or flare. Medium: recommended. High: sharper, longer shadows and better reflections and clouds.
+profile.ULTRA = §dUltra
+profile.comment = Low: best FPS, no reflections or flare. Medium: recommended. High: sharper, longer shadows and better reflections and clouds. Ultra: everything maxed, for strong GPUs.
 
 screen.SHADOWS = Shadows
 screen.LIGHTING = Lighting
@@ -66,3 +67,16 @@ option.RAID_SKY = Raid red sky
 value.RAID_SKY.0 = Off
 value.RAID_SKY.1 = During raids
 value.RAID_SKY.2 = Always (test)
+
+option.SSAO = Ambient occlusion
+value.SSAO.0 = Off
+value.SSAO.1 = Normal
+value.SSAO.2 = Accurate
+value.SSAO.3 = Ultra
+option.SSAO_STRENGTH = AO strength
+option.WET_SURFACES = Puddles and wet surfaces
+option.SHARPEN = Sharpening
+option.NIGHT_TINT = Cool nights
+value.WATER_REFLECTIONS.3 = Ultra
+value.CLOUDS.3 = Ultra (with cirrus)
+value.GODRAYS.3 = Ultra

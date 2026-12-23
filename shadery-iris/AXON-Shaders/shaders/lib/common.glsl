@@ -224,7 +224,9 @@ vec3 ax_sky(vec3 dir, bool withBodies) {
 vec3 ax_clouds(vec3 dir, vec3 base, bool detail) {
     vec2 p = dir.xz / (dir.y + 0.06) * 2.2 + cameraPosition.xz * 0.0012;
     p += vec2(frameTimeCounter * 0.004, frameTimeCounter * 0.0015);
-#if CLOUDS == 2
+#if CLOUDS >= 3
+    int oct = detail ? 7 : 5;
+#elif CLOUDS == 2
     int oct = detail ? 6 : 4;
 #else
     int oct = detail ? 4 : 3;
@@ -233,6 +235,16 @@ vec3 ax_clouds(vec3 dir, vec3 base, bool detail) {
     float cover = mix(0.54, 0.30, rainStrength);
     cover = mix(cover, 0.38, ax_raid());
     float d = smoothstep(cover, cover + 0.30, n);
+#if CLOUDS >= 3
+    if (detail) {
+        // wysokie, pierzaste chmury (Ultra)
+        vec2 q = dir.xz / (dir.y + 0.03) * 0.9 + cameraPosition.xz * 0.0004 + vec2(frameTimeCounter * 0.002, 0.0);
+        float ci = ax_fbm(vec2(q.x * 0.6 + q.y * 0.3, q.y * 3.0) * 1.3, 5);
+        ci = smoothstep(0.55, 0.85, ci) * 0.45 * smoothstep(0.0, 0.2, dir.y) * (1.0 - ax_raid() * 0.7);
+        vec3 cl = ax_skyAmbient() * 1.4 + ax_lightColor() * 0.35 * (0.4 + 0.6 * pow(max(dot(dir, ax_sunDirWorld()), 0.0), 3.0));
+        base = mix(base, cl, ci);
+    }
+#endif
     if (d <= 0.0) return base;
     vec3 sunW = ax_sunDirWorld();
     float cosS = max(dot(dir, sunW), 0.0);

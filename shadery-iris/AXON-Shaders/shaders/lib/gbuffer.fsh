@@ -17,11 +17,12 @@ flat in int blockId;
 
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outData;
+layout(location = 2) out vec4 outLight;   // lightmap (blok, niebo) do composite
 
 #if defined G_WEATHER || defined G_GLINT || defined G_DAMAGE || defined G_BASIC || defined G_TEXTURED || defined G_EMISSIVE
 /* RENDERTARGETS: 0 */
 #else
-/* RENDERTARGETS: 0,1 */
+/* RENDERTARGETS: 0,1,2 */
 #endif
 
 #ifdef G_WATER
@@ -132,6 +133,7 @@ void main() {
         vec3 wc = ax_fog(body + spec, viewPos);
         outColor = vec4(wc, WATER_ALPHA);
         outData = ax_packData(wn, lmcoord.y, MAT_WATER);
+        outLight = vec4(lmcoord, 0.0, 1.0);
         return;
     }
     mat = MAT_GLASS;
@@ -140,6 +142,7 @@ void main() {
     vec3 c = ax_shade(lin, n, lmcoord, viewPos, mat, emissive, sunVis);
     outColor = vec4(c, albedo.a);
     outData = ax_packData(n, sunVis, mat);
+    outLight = vec4(lmcoord, 0.0, 1.0);
 #endif
 #endif
 }

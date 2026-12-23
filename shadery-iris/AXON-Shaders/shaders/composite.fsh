@@ -7,7 +7,10 @@
 /*
 const int colortex0Format = RGBA16F;
 const int colortex1Format = RGBA16;
+const int colortex2Format = RGBA8;
 const int colortex3Format = RGBA16F;
+const bool colortex2Clear = true;
+const vec4 colortex2ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const int colortex7Format = RGBA8;
 const bool colortex0Clear = true;
 const vec4 colortex0ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
@@ -19,6 +22,7 @@ const vec4 colortex7ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 
 uniform sampler2D colortex0;
 uniform sampler2D colortex1;
+uniform sampler2D colortex2;
 uniform sampler2D depthtex0;
 uniform sampler2D depthtex1;
 
@@ -38,7 +42,9 @@ vec2 viewToScreen(vec3 v) {
 #if WATER_REFLECTIONS > 0
 // odbicie w przestrzeni ekranu; zwraca kolor i (w a) czy trafiło
 vec4 ax_ssr(vec3 p, vec3 r) {
-#if WATER_REFLECTIONS == 2
+#if WATER_REFLECTIONS >= 3
+    const int STEPS = 64;
+#elif WATER_REFLECTIONS == 2
     const int STEPS = 40;
 #else
     const int STEPS = 22;
@@ -46,9 +52,14 @@ vec4 ax_ssr(vec3 p, vec3 r) {
     float jitter = ax_ign(gl_FragCoord.xy);
     float stepLen = 0.6 + length(p) * 0.06;
     vec3 pos = p + r * stepLen * jitter;
+#if WATER_REFLECTIONS >= 3
+    const float GROW = 1.11;
+#else
+    const float GROW = 1.18;
+#endif
     for (int i = 0; i < STEPS; i++) {
         pos += r * stepLen;
-        stepLen *= 1.18;
+        stepLen *= GROW;
         if (pos.z > -near) break;
         vec2 s = viewToScreen(pos);
         if (any(lessThan(s, vec2(0.0))) || any(greaterThan(s, vec2(1.0)))) break;
@@ -71,6 +82,38 @@ vec4 ax_ssr(vec3 p, vec3 r) {
         }
     }
     return vec4(0.0);
+}
+#endif
+
+#if SSAO > 0
+// cień w zakamarkach: półkula wokół normalnej, porównanie z głębią sceny
+float ax_ssao(vec3 p, vec3 n) {
+#if SSAO >= 3
+    const int N = 20;
+#elif SSAO == 2
+    const int N = 12;
+#else
+    const int N = 8;
+#endif
+    float rnd = ax_ign(gl_FragCoord.xy);
+    vec3 t = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+    vec3 b = cross(n, t);
+    float radius = 0.65;
+    float occ = 0.0;
+    for (int i = 0; i < N; i++) {
+        float fi = (float(i) + rnd) / float(N);
+        float a = float(i) * 2.39996323 + rnd * 6.2831853;
+        float r = sqrt(fi);
+        vec3 h = (t * cos(a) * r + b * sin(a) * r + n * sqrt(max(1.0 - r * r, 0.0))) * radius * mix(0.25, 1.0, fi);
+        vec3 sp = p + h;
+        vec2 s = viewToScreen(sp);
+        if (any(lessThan(s, vec2(0.0))) || any(greaterThan(s, vec2(1.0)))) continue;
+        float d = texture(depthtex1, s).r;
+        vec3 sc = viewFromDepth(s, d);
+        float diff = sc.z - sp.z;   // dodatnie: geometria przed próbką
+        occ += step(0.03, diff) * smoothstep(radius * 2.0, 0.0, diff);
+    }
+    return 1.0 - occ / float(N);
 }
 #endif
 
@@ -145,6 +188,45 @@ void main() {
 #ifdef EDGE_SHADING
             col *= 1.0 - clamp(concave, 0.0, 1.2) * 0.22 * fade;
 #endif
+        }
+    }
+#endif
+
+#if SSAO > 0
+    if ((mat == MAT_BLOCK || mat == MAT_PLANT || mat == MAT_ENTITY || mat == MAT_EMISSIVE) && d0 == d1 && -p.z < 64.0) {
+        float ao = ax_ssao(p, n);
+        // w pełnym słońcu słabiej, w cieniu i w środku mocniej
+        float k = SSAO_STRENGTH * (1.0 - data.b * 0.55) * (1.0 - smoothstep(40.0, 64.0, -p.z));
+        col *= mix(1.0, ao * ao, clamp(k, 0.0, 1.0));
+    }
+#endif
+
+#ifdef WET_SURFACES
+    if (wetness > 0.01 && mat == MAT_BLOCK && d0 == d1 && isEyeInWater == 0) {
+        vec3 upV = normalize(gbufferModelView[1].xyz);
+        float skyL = texture(colortex2, uv).g;
+        float upF = smoothstep(0.85, 0.98, dot(n, upV));
+        if (upF > 0.0 && skyL > 0.8) {
+            vec3 wp = (gbufferModelViewInverse * vec4(p, 1.0)).xyz + cameraPosition;
+            // kałuże w zagłębieniach szumu, reszta tylko lekko mokra
+            float pud = smoothstep(0.48, 0.60, ax_fbm(wp.xz * 0.18, 3)) * upF * wetness * smoothstep(0.8, 0.95, skyL);
+            float wet = max(pud, 0.25 * wetness * upF);
+            col *= 1.0 - 0.35 * pud;
+            vec3 V = normalize(p);
+            // drobne zmarszczki od kropli deszczu
+            vec2 rip = vec2(ax_noise(wp.xz * 6.0 + frameTimeCounter * 3.0), ax_noise(wp.xz * 6.0 - frameTimeCounter * 2.7)) - 0.5;
+            vec3 pn = normalize(n + (gbufferModelView * vec4(rip.x, 0.0, rip.y, 0.0)).xyz * 0.06 * rainStrength);
+            vec3 r = reflect(V, pn);
+            float fres = clamp(0.03 + 0.97 * pow(1.0 - max(dot(pn, -V), 0.0), 5.0), 0.0, 1.0);
+            vec3 rW = mat3(gbufferModelViewInverse) * r;
+            vec3 refl = ax_sky(normalize(vec3(rW.x, abs(rW.y), rW.z)), false);
+#if WATER_REFLECTIONS > 0
+            if (pud > 0.05) {
+                vec4 ssr = ax_ssr(p, r);
+                refl = mix(refl, ssr.rgb, ssr.a);
+            }
+#endif
+            col = mix(col, refl, fres * wet * 0.9);
         }
     }
 #endif
