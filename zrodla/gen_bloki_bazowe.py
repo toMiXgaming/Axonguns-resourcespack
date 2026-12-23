@@ -463,7 +463,7 @@ SHAPE_ICONS = {3: 'sciana', 4: 'okno', 5: 'framuga', 6: 'fundament', 7: 'podloga
                10: 'niska_sciana', 11: 'podwojne_drzwi', 12: 'brama', 13: 'wlaz', 14: 'okiennice',
                15: 'szerokie_okno', 16: 'schody_krecone', 17: 'naroznik_dachu', 18: 'szczyt_dachu',
                19: 'trojkatny_fundament', 20: 'trojkatna_podloga', 21: 'sciana_skosna', 22: 'trojkatny_dach',
-               23: 'sciana_trojkatna',
+               23: 'sciana_trojkatna', 24: 'schodki', 25: 'balkon', 26: 'wysoki_mur', 27: 'filar',
                99: 'szerokie_okiennice'}   # 99: tylko przedmiot z warsztatu, nie kształt planu
 
 
@@ -507,6 +507,14 @@ def shape_cells(shape):
         for x in range(3):
             for d in range(3):
                 out.append((x, d, d, 'stair'))   # bloki schodów: 3 w głąb, 3 w górę
+    elif shape == 24:
+        out = [(x, 0, 0, 'stair') for x in range(3)]
+    elif shape == 25:
+        out = [(x, 0, z, 'full') for x in range(3) for z in range(2) if (x, z) != (1, 1)]  # otwór przy ścianie
+    elif shape == 26:
+        out = [(x, y, 0, 'full') for x in range(3) for y in range(5)]
+    elif shape == 27:
+        out = [(0, y, 0, 'full') for y in range(3)]
     elif shape in (19, 20):
         # połowa kratki po przekątnej, skos do patrzącego
         out = [(x, 0, 2 - z, 'full') for x in range(3) for z in range(3) if x + z <= 2]
