@@ -52,6 +52,10 @@ Prześwitujące beczki (blok `barrel`): gra uznaje beczkę za pełny, nieprzezro
 
 Stanowiska i inne przedmioty z Axon-items mogą być w świecie przedmiotem `minecraft:barrier` z `custom_model_data` = `abs(hashCode("axon:<nazwa>")) % 100000 + 1` (np. `axon:warsztat_t3` to 93667), a nie komponentem `item_model`. `zrodla/dodaj_barrier.py` dopisuje do zipów `assets/minecraft/items/barrier.json` z tymi numerami dla każdego `axon:<nazwa>` (woła go `buduj_1_21_11.py`); bez tego taki warsztat był fioletowo-czarną kostką.
 
+## Usunięta broń QualityArmory
+
+`zrodla/usun_qa.py` wyrzuca z paczki broń QA, której AxonGuns nie używa (m.in. minigun, miecze świetlne, granaty QA): modele, warianty celowania i tekstury. Numery na kuszy zostają i pokazują zwykłą kuszę. Żeby przywrócić którąś broń, trzeba dopisać jej numer do `ZOSTAJA` w tym skrypcie i przebudować paczkę przez `build_pack.py`.
+
 ## Bronie AxonGuns: poza i celowanie (`axon:bron`)
 
 Plugin AxonGuns daje broni `item_model` = `axon:bron` i `custom_model_data` = numer broni z QA + 10000 (QA nie bierze jej wtedy za swoją). `assets/axon/items/bron.json` wybiera model:

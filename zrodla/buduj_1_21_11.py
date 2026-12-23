@@ -40,6 +40,8 @@ def main():
             with open(os.path.join(SHADERS, name), 'rb') as f:
                 dst.writestr(target + name, f.read())
     print('zapisano', os.path.basename(OUT))
+    from usun_qa import patch as usun_qa
+    usun_qa(OUT)
     from atlas_bloku import patch as atlas_bloku
     from dodaj_barrier import patch as dodaj_barrier
     atlas_bloku(OUT)
