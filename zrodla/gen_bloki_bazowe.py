@@ -460,6 +460,8 @@ def hammer_model():
 SHAPE_ICONS = {3: 'sciana', 4: 'okno', 5: 'framuga', 6: 'fundament', 7: 'podloga', 8: 'dach', 9: 'schody',
                10: 'niska_sciana', 11: 'podwojne_drzwi', 12: 'brama', 13: 'wlaz', 14: 'okiennice',
                15: 'szerokie_okno', 16: 'schody_krecone', 17: 'naroznik_dachu', 18: 'szczyt_dachu',
+               19: 'trojkatny_fundament', 20: 'trojkatna_podloga', 21: 'sciana_skosna', 22: 'trojkatny_dach',
+               23: 'sciana_trojkatna',
                99: 'szerokie_okiennice'}   # 99: tylko przedmiot z warsztatu, nie kształt planu
 
 
@@ -488,10 +490,10 @@ def shape_cells(shape):
     elif shape == 13:
         out = [(x, 0, z, 'trap' if (x, z) == (1, 1) else 'full') for x in range(3) for z in range(3)]
     elif shape in (8, 17, 18):
-        # stopnie po pół bloku na pełnych blokach (PieceShapes.roof)
+        # stopnie po pół bloku na pełnych blokach (PieceShapes.roof): niski brzeg to pełny blok
         for x in range(3):
             for z in range(3):
-                halves = 1 + (z if shape == 8 else min(x, z) if shape == 17 else int(z == 1))
+                halves = 2 + (z if shape == 8 else min(x, z) if shape == 17 else 2 * int(z == 1))
                 out += [(x, y, z, 'full') for y in range(halves // 2)]
                 if halves % 2:
                     out.append((x, halves // 2, z, 'slab'))
@@ -503,6 +505,22 @@ def shape_cells(shape):
         for x in range(3):
             for d in range(3):
                 out.append((x, d, d, 'stair'))   # bloki schodów: 3 w głąb, 3 w górę
+    elif shape in (19, 20):
+        # połowa kratki po przekątnej, skos do patrzącego
+        out = [(x, 0, 2 - z, 'full') for x in range(3) for z in range(3) if x + z <= 2]
+    elif shape == 21:
+        out = [(k, y, k, 'full') for k in range(3) for y in range(3)]
+    elif shape == 22:
+        for x in range(3):
+            for z in range(3):
+                if x + z < 2:
+                    continue
+                halves = x + z
+                out += [(2 - x, y, z, 'full') for y in range(halves // 2)]
+                if halves % 2:
+                    out.append((2 - x, halves // 2, z, 'slab'))
+    elif shape == 23:
+        out = [(2 - x, y, 0, 'full') for x in range(3) for y in range(x + 1)]
     elif shape == 14:
         out = [(0, 0, 0, 'trap_up')]
     elif shape == 99:
