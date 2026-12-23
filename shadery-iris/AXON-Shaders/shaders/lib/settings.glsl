@@ -54,6 +54,9 @@ const bool shadowHardwareFiltering = true;
 #define WARM_GRADE 1.0 // [0.0 0.5 1.0 1.5]
 #define SHARPEN 0.3 // [0.0 0.15 0.3 0.5 0.7]
 #define NIGHT_TINT
+#define NOSTALGIA 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5]
+#define LIGHT_LEAKS
+#define CHROMATIC_ABERRATION
 
 // --- Serwer AXON
 #define LOW_HP_EFFECT

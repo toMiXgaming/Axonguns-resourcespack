@@ -51,6 +51,14 @@ void main() {
 
     vec3 col = texture(colortex0, uv).rgb;
     float dayF = ax_dayFactor();
+#ifdef CHROMATIC_ABERRATION
+    {
+        // stary obiektyw: kolory lekko rozjeżdżają się przy brzegach
+        vec2 off = (uv - 0.5) * 0.0028 * NOSTALGIA * length(uv - 0.5) * 2.0;
+        col.r = texture(colortex0, uv + off).r;
+        col.b = texture(colortex0, uv - off).b;
+    }
+#endif
     if (SHARPEN > 0.0) {
         // wyostrzenie zależne od kontrastu (jak CAS): mniej rozmyte tekstury w oddali
         vec2 tx = 1.0 / vec2(viewWidth, viewHeight);
@@ -89,6 +97,8 @@ void main() {
     bl /= wsum;
     float bt = smoothstep(0.6, 4.0, ax_luma(bl));
     col += bl * (0.04 + 0.20 * bt) * BLOOM_STRENGTH;
+    // halacja kliszy: ciepła, pomarańczowa poświata wokół jasnych miejsc
+    col += bl * vec3(1.0, 0.48, 0.22) * smoothstep(0.3, 2.5, ax_luma(bl)) * 0.10 * NOSTALGIA;
 #endif
 
 #ifdef LENS_FLARE
@@ -134,6 +144,29 @@ void main() {
     col = col * 0.97 + vec3(0.020, 0.016, 0.012) * WARM_GRADE;
     col = mix(col, col * vec3(1.08, 0.80, 0.76), ax_raid() * 0.45);
 
+    // ---- nostalgia: wyblakła, ciepła klisza
+    if (NOSTALGIA > 0.0) {
+        float N = NOSTALGIA;
+        float lum = ax_luma(col);
+        // łagodniejszy kontrast i uniesione czernie (stare zdjęcie)
+        col = mix(col, 0.5 + (col - 0.5) * 0.88, 0.5 * N);
+        col = col * (1.0 - 0.07 * N) + vec3(0.060, 0.045, 0.030) * N;
+        // ciepłe cienie (brąz), kremowe światła, mniej nasycona zieleń i błękit
+        vec3 shadowT = vec3(1.05, 0.97, 0.86);
+        vec3 lightT = vec3(1.06, 1.01, 0.88);
+        col *= mix(mix(vec3(1.0), shadowT, N * 0.6), mix(vec3(1.0), lightT, N * 0.6), smoothstep(0.2, 0.8, lum));
+        float l2 = ax_luma(col);
+        float greenBlue = clamp((col.g + col.b) * 0.5 - col.r, 0.0, 1.0);
+        col = mix(col, vec3(l2), clamp(greenBlue * 0.9 + 0.08, 0.0, 1.0) * 0.45 * N);
+#ifdef LIGHT_LEAKS
+        // prześwit światła na kliszy: miękka, wolno płynąca pomarańczowa plama w rogu
+        float t = frameTimeCounter * 0.05;
+        vec2 lp = vec2(-0.15 + 0.08 * sin(t), 1.10 + 0.06 * cos(t * 0.7));
+        float leak = exp(-length((uv - lp) * vec2(1.4, 1.0)) * 3.2);
+        col += vec3(1.0, 0.45, 0.15) * leak * 0.22 * N * mix(0.5, 1.0, dayF);
+#endif
+    }
+
 #ifdef LOW_HP_EFFECT
     // mało życia: wyblakły obraz i pulsujące, czerwone brzegi
     float hp = currentPlayerHealth;
@@ -156,10 +189,16 @@ void main() {
 
 #ifdef VIGNETTE
     float v = length((uv - 0.5) * vec2(1.0, 0.9));
-    col *= 1.0 - smoothstep(0.35, 0.85, v) * VIGNETTE_STRENGTH;
+    // ciepła winieta: brzegi ciemnieją, niebieski najbardziej
+    col *= max(1.0 - vec3(1.0, 1.0 + 0.10 * NOSTALGIA, 1.0 + 0.25 * NOSTALGIA) * smoothstep(0.35, 0.85, v) * VIGNETTE_STRENGTH, 0.0);
 #endif
 #ifdef FILM_GRAIN
-    col += (ax_hash12(gl_FragCoord.xy + float(frameCounter % 97) * 13.7) - 0.5) * 0.022;
+    {
+        // ziarno kliszy: grubsze, mocniejsze w ciemnych miejscach
+        vec2 gp = floor(gl_FragCoord.xy / (1.0 + NOSTALGIA * 0.6));
+        float g = ax_hash12(gp + float(frameCounter % 97) * 13.7) - 0.5;
+        col += g * (0.022 + 0.02 * NOSTALGIA) * (1.2 - ax_luma(col) * 0.6);
+    }
 #endif
     col += (ax_hash12(gl_FragCoord.xy * 1.37) - 0.5) / 255.0;   // dithering
 

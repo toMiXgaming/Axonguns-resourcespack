@@ -80,3 +80,6 @@ option.NIGHT_TINT = Cool nights
 value.WATER_REFLECTIONS.3 = Ultra
 value.CLOUDS.3 = Ultra (with cirrus)
 value.GODRAYS.3 = Ultra
+option.NOSTALGIA = Nostalgia
+option.LIGHT_LEAKS = Light leaks
+option.CHROMATIC_ABERRATION = Old lens
