@@ -18,8 +18,10 @@ Skrypt robi:
 
 Użycie: python3 zrodla/gen_bloki_bazowe.py plik.zip [...]  (build_pack.py i buduj_1_21_11.py wołają `patch`).
 """
+import hashlib
 import io
 import json
+import math
 import os
 import random
 import sys
@@ -804,7 +806,7 @@ def _turret_stojak():
             _turret_box([5, 10, 5], [11, 12, 11], 'ciemna')]
 
 
-def _turret_glowica(dy=0):
+def _turret_glowica(dy=0, lufa=True):
     parts = [([4, 4, 5], [12, 11, 13], 'stal'),             # korpus
              ([5, 11, 6], [11, 12, 12], 'ciemna'),          # pokrywa
              ([7, 6.5, -5], [9, 8.5, 5], 'ciemna'),         # lufa
@@ -812,6 +814,8 @@ def _turret_glowica(dy=0):
              ([12, 4.5, 6], [15.5, 10, 12], 'naboje'),      # skrzynka z taśmą
              ([3, 5, 6], [4, 10, 12], 'ciemna'),            # osłona
              ([5, 8.5, 4.4], [7, 10.5, 5], 'soczewka')]     # czujnik
+    if not lufa:                                            # z włożoną bronią lufą jest sama broń
+        parts = [p for p in parts if p[0][2] >= 4]
     return [_turret_box([f[0], f[1] + dy, f[2]], [t[0], t[1] + dy, t[2]], tex) for f, t, tex in parts]
 
 
@@ -854,6 +858,7 @@ def wiezyczka_files():
     files = {'assets/axon/textures/item/wiezyczka_%s.png' % n: png(img) for n, img in tex_wiezyczka().items()}
     for name, model in (('wiezyczka_stojak', wiezyczka_model(_turret_stojak(), 0.6, 0)),
                         ('wiezyczka_glowica', wiezyczka_model(_turret_glowica(), 0.6, 0)),
+                        ('wiezyczka_glowica_bez_lufy', wiezyczka_model(_turret_glowica(lufa=False), 0.6, 0)),
                         ('wiezyczka', wiezyczka_model(_turret_stojak() + _turret_glowica(7), 0.55, -1.5))):
         files['assets/axon/models/item/%s.json' % name] = j(model)
         files['assets/axon/items/%s.json' % name] = j({'model': {'type': 'minecraft:model', 'model': 'axon:item/' + name}})
@@ -862,6 +867,134 @@ def wiezyczka_files():
         {'parent': 'minecraft:item/generated', 'textures': {'layer0': 'axon:item/schemat_wiezyczka'}})
     files['assets/axon/items/schemat_wiezyczka.json'] = j(
         {'model': {'type': 'minecraft:model', 'model': 'axon:item/schemat_wiezyczka'}})
+    return files
+
+
+# ------------------------------------------------------------------ broń na wieżyczce
+# AxonPlot kładzie na głowicy kopię włożonej broni z item_model axon:wiezyczka_bron (ItemDisplay, HEAD).
+# Definicję buduje się z axon:bron, który już jest w paczce: te same skiny i dodatki, ale bez celowania
+# i klawiszy gracza. Każdy model dostaje owijkę z display „head”: broń leży na wieżyczce lufą do przodu.
+TURRET_GUN_MIN, TURRET_GUN_MAX = 11.0, 20.0      # długość broni na wieżyczce w 1/16 bloku
+
+
+def _pack_model(zin, names, ref):
+    ns, path = ref.split(':', 1) if ':' in ref else ('minecraft', ref)
+    name = 'assets/%s/models/%s.json' % (ns, path)
+    return json.loads(zin.read(name)) if name in names else None
+
+
+def _resolve_model(zin, names, ref):
+    """Elementy i display po przejściu łańcucha „parent” (dziecko wygrywa)."""
+    elements, display = None, {}
+    while ref:
+        m = _pack_model(zin, names, ref)
+        if m is None:
+            break
+        if elements is None and 'elements' in m:
+            elements = m['elements']
+        for k, v in m.get('display', {}).items():
+            display.setdefault(k, v)
+        ref = m.get('parent')
+    return elements, display
+
+
+def _first_model(node):
+    """Model bez dodatków i bez celowania (wszystkie warunki „fałsz”)."""
+    t = node['type'].split(':')[-1]
+    if t == 'condition':
+        return _first_model(node['on_false'])
+    if t == 'composite':
+        return _first_model(node['models'][0])
+    return node.get('model') if t == 'model' else None
+
+
+def _element_corners(e):
+    """Rogi elementu razem z jego obrotem (skośne chwyty i kolby)."""
+    rot = e.get('rotation') or {}
+    angle = math.radians(rot.get('angle', 0))
+    axis = 'xyz'.index(rot.get('axis', 'y'))
+    origin = rot.get('origin', [8, 8, 8])
+    a, b = (axis + 1) % 3, (axis + 2) % 3
+    out = []
+    for n in range(8):
+        p = [e['from' if n >> i & 1 == 0 else 'to'][i] for i in range(3)]
+        if angle:
+            u, v = p[a] - origin[a], p[b] - origin[b]
+            p[a] = origin[a] + u * math.cos(angle) - v * math.sin(angle)
+            p[b] = origin[b] + u * math.sin(angle) + v * math.cos(angle)
+        out.append(p)
+    return out
+
+
+def turret_gun_transform(elements, display):
+    """Display „head” tak, żeby broń leżała na głowicy lufą w przód (-Z) i miała czytelny rozmiar.
+    Kierunek lufy w modelu mówi obrót w trzeciej osobie: ±90° = lufa wzdłuż ±X, inaczej wzdłuż -Z."""
+    points = [p for e in elements for p in _element_corners(e)]
+    lo = [min(p[i] for p in points) for i in range(3)]
+    hi = [max(p[i] for p in points) for i in range(3)]
+    ext = [hi[i] - lo[i] for i in range(3)]
+    yaw = (display.get('thirdperson_righthand') or {}).get('rotation', [0, 0, 0])[1]
+    if abs(abs(yaw) - 90) < 30:
+        axis, turn = 0, 90 if yaw > 0 else -90
+    elif ext[0] > ext[2] and ext[0] >= ext[1]:
+        axis, turn = 0, -90
+    else:
+        axis, turn = 2, 0
+    length = max(ext[axis], 0.9 * ext[1])
+    target = min(TURRET_GUN_MAX, max(TURRET_GUN_MIN, length * 1.1))
+    scale = round(min(4.0, target / length), 3)
+    c = [(lo[i] + hi[i]) / 2 - 8 for i in range(3)]
+    s, co = {90: (1, 0), -90: (-1, 0), 0: (0, 1)}[turn]
+    rotated = [co * c[0] + s * c[2], c[1], -s * c[0] + co * c[2]]
+    # tył broni nad tyłem głowicy (z = +4), spód tuż pod wierzchem pokrywy (y = +3). Wysoka broń (długi
+    # magazynek, chwyt) schodzi w głowicę, żeby góra nie wystawała ponad +10
+    half = scale * ext[1] / 2
+    want = [0.0, min(3 + half, 10 - half), 4 - scale * ext[axis] / 2]
+    shift = [round(max(-80, min(80, want[i] - scale * rotated[i])), 2) for i in range(3)]
+    return {'rotation': [0, turn, 0], 'translation': shift, 'scale': [scale] * 3}
+
+
+def turret_gun_files(zin):
+    names = set(zin.namelist())
+    if 'assets/axon/items/bron.json' not in names:
+        return {}
+    files, transforms = {}, {}
+
+    def wrapper(ref, xf):
+        key = hashlib.md5((ref + json.dumps(xf, sort_keys=True)).encode()).hexdigest()[:12]
+        files['assets/axon/models/wiezyczka_bron/%s.json' % key] = j({'parent': ref, 'display': {'head': xf}})
+        return 'axon:wiezyczka_bron/' + key
+
+    def walk(node, xf):
+        t = node['type'].split(':')[-1]
+        if t == 'condition':
+            prop = node['property'].split(':')[-1]
+            # bez klawiszy patrzącego i bez flag trybu sterowania (0, 1): zostają same dodatki
+            if prop == 'keybind_down' or (prop == 'custom_model_data' and node.get('index', 0) < 2):
+                return walk(node['on_false'], xf)
+            a, b = walk(node['on_true'], xf), walk(node['on_false'], xf)
+            return a if a == b else dict(node, on_true=a, on_false=b)
+        if t == 'range_dispatch':
+            entries = []
+            for e in node['entries']:
+                threshold = e['threshold']
+                if threshold not in transforms:
+                    elements, display = _resolve_model(zin, names, _first_model(e['model']))
+                    transforms[threshold] = turret_gun_transform(elements, display) if elements else None
+                entries.append(dict(e, model=walk(e['model'], transforms[threshold])))
+            out = dict(node, entries=entries)
+            if 'fallback' in node:
+                out['fallback'] = walk(node['fallback'], None)
+            return out
+        if t == 'composite':
+            return dict(node, models=[walk(m, xf) for m in node['models']])
+        if t == 'model' and xf is not None:
+            return dict(node, model=wrapper(node['model'], xf))
+        return node
+
+    root = json.loads(zin.read('assets/axon/items/bron.json'))
+    files['assets/axon/items/wiezyczka_bron.json'] = json.dumps(
+        dict(root, model=walk(root['model'], None)), separators=(',', ':')).encode()
     return files
 
 
@@ -1077,8 +1210,10 @@ def patch(path):
     files = pliki()
     tmp = path + '.tmp'
     with zipfile.ZipFile(path) as zin, zipfile.ZipFile(tmp, 'w', zipfile.ZIP_DEFLATED) as zout:
+        files.update(turret_gun_files(zin))
         for i in zin.infolist():
-            if i.filename not in files and not i.filename.startswith('assets/axon/models/block/trzon/'):
+            if i.filename not in files and not i.filename.startswith(('assets/axon/models/block/trzon/',
+                                                                      'assets/axon/models/wiezyczka_bron/')):
                 zout.writestr(i, zin.read(i.filename))
         for fn, data in sorted(files.items()):
             zi = zipfile.ZipInfo(fn, date_time=(2026, 12, 18, 0, 0, 0))
