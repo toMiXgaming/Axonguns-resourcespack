@@ -18,7 +18,8 @@ from gen_narzedzia import Tool, MATS
 from gen_przedmioty import octo
 
 OUT = N.OUT
-NAMES = ['bandage', 'tourniquet', 'first_aid_kit', 'military_medkit', 'splint', 'painkillers', 'surgical_kit']
+NAMES = ['bandage', 'tourniquet', 'first_aid_kit', 'military_medkit', 'splint', 'painkillers', 'surgical_kit',
+         'ogniwo_paliwowe']
 
 MATS.update({
     'gauze': dict(kind='t_cloth', base=(226, 222, 206), wear=(244, 242, 232), edge=0.25, stain=(196, 186, 160)),
@@ -32,6 +33,10 @@ MATS.update({
     'white_patch': dict(kind='t_rubber', base=(232, 230, 222), wear=(250, 250, 244), edge=0.2),
     'pill': dict(kind='t_rubber', base=(196, 112, 36), wear=(232, 158, 72), edge=0.25),
     'cap_white': dict(kind='t_rubber', base=(222, 222, 214), wear=(244, 244, 238), edge=0.3),
+    'fuel': dict(kind='t_rubber', base=(250, 176, 34), wear=(255, 228, 120), edge=0.5),
+    'fuel_d': dict(kind='t_rubber', base=(196, 112, 18), wear=(240, 170, 60), edge=0.4),
+    'glass_rim': dict(kind='t_rubber', base=(150, 170, 160), wear=(210, 226, 220), edge=0.4),
+    'hazard_y': dict(kind='t_metal', base=(112, 112, 116), wear=(180, 180, 184), edge=0.5, rust=0.2, paint=(214, 172, 40), chip=0.5),
     'enamel': dict(kind='t_rubber', base=(206, 208, 198), wear=(236, 238, 230), edge=0.35),
 })
 
@@ -236,6 +241,50 @@ def surgical_kit():
     t.box((3.0, 0.0, 13.0), (9.0, 0.35, 13.6), 'steel_l', 'scalpel')
     t.box((9.0, 0.0, 13.05), (11.2, 0.3, 13.55), 'edge', 'blade')
     t.vcyl(12.6, 13.6, 0.0, 0.7, 1.0, 'cord', k=0.72, tag='thread')
+    return t
+
+
+def ogniwo_paliwowe():
+    """Ogniwo paliwowe (bio-diesel) do rdzenia działki, zrobione ręcznie z kawałka rury: stalowy walec z wycięciem,
+    przez które widać świecące, bursztynowe paliwo, zaspawane dekle na śruby, żółto-czarny pas ostrzegawczy,
+    zawór i drucik-uchwyt u góry, etykieta naklejona taśmą. Rdza i zużycie jak na narzędziach AXON."""
+    t = Tool('med_ogniwo_paliwowe')
+    x, z = 8.0, 8.0
+    rund(t, x, z, 1.0, 12.0, 3.0, 'steel', 'body')
+    rund(t, x, z, 5.0, 6.4, 3.12, 'hazard_y', 'band')
+    for k in range(4):                                                     # czarne skosy na pasie
+        t.box((x - 2.6 + k * 1.4, 5.0, z + 3.12), (x - 2.0 + k * 1.4, 6.4, z + 3.2), 'black', 'stripe')
+    # okno na paliwo (z przodu, +z) z ramką i „poziomem” paliwa
+    t.box((x - 1.2, 6.9, z + 2.9), (x + 1.2, 11.2, z + 3.16), 'fuel', 'window')
+    t.box((x - 1.2, 6.9, z + 2.9), (x + 1.2, 7.8, z + 3.18), 'fuel_d', 'window')
+    for xx in (x - 1.45, x + 1.2):
+        t.box((xx, 6.7, z + 2.9), (xx + 0.25, 11.4, z + 3.26), 'glass_rim', 'rim')
+    t.box((x - 1.45, 11.2, z + 2.9), (x + 1.45, 11.4, z + 3.26), 'glass_rim', 'rim')
+    t.box((x - 1.45, 6.7, z + 2.9), (x + 1.45, 6.9, z + 3.26), 'glass_rim', 'rim')
+    # drugie okno z boku (+x)
+    t.box((x + 2.9, 7.4, z - 1.0), (x + 3.16, 10.8, z + 1.0), 'fuel', 'window2')
+    # dekle: grubsze, ciemne, z łbami śrub i krzywą spoiną
+    rund(t, x, z, 0.0, 1.0, 3.35, 'steel_d', 'cap')
+    rund(t, x, z, 12.0, 13.0, 3.35, 'steel_d', 'cap')
+    for k in range(6):
+        a = k * math.pi / 3 + 0.3
+        bx, bz = x + 2.7 * math.cos(a), z + 2.7 * math.sin(a)
+        t.box((bx - 0.3, 13.0, bz - 0.3), (bx + 0.3, 13.3, bz + 0.3), 'steel_l', 'bolt')
+    rund(t, x, z, 11.8, 12.05, 3.2, 'steel_d', 'weld')
+    rund(t, x, z, 0.95, 1.2, 3.2, 'steel_d', 'weld')
+    # zawór, rurka i uchwyt z drutu
+    t.vcyl(x - 1.2, z, 13.0, 14.4, 0.6, 'brass', tag='valve')
+    t.box((x - 2.0, 14.4, z - 0.25), (x - 0.4, 14.8, z + 0.25), 'paint_red', 'knob')
+    t.vcyl(x + 1.4, z, 13.0, 13.8, 0.45, 'steel', tag='term')            # zacisk
+    t.box((x - 2.6, 13.3, z - 0.15), (x - 2.3, 15.6, z + 0.15), 'wire', 'handle')
+    t.box((x + 2.3, 13.3, z - 0.15), (x + 2.6, 15.6, z + 0.15), 'wire', 'handle')
+    t.box((x - 2.6, 15.6, z - 0.15), (x + 2.6, 15.9, z + 0.15), 'wire', 'handle')
+    # etykieta z taśmą (od boku +x, nad pasem) i rdza
+    t.box((x + 3.12, 2.0, z - 1.6), (x + 3.22, 4.4, z + 1.6), 'label', 'label')
+    t.box((x + 3.22, 3.0, z - 0.4), (x + 3.26, 3.4, z + 0.9), 'black', 'ink')
+    tape(t, (x + 3.2, 1.6, z - 0.3), (x + 3.32, 4.8, z + 0.3))
+    t.box((x - 2.2, 2.0, z + 2.95), (x - 0.6, 3.6, z + 3.06), 'rust', 'rustp')
+    t.box((x + 0.8, 9.0, z - 3.06), (x + 2.2, 10.6, z - 2.95), 'rust', 'rustp')
     return t
 
 
