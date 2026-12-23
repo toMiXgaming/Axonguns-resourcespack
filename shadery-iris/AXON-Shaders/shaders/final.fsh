@@ -51,6 +51,27 @@ void main() {
 
     vec3 col = texture(colortex0, uv).rgb;
     float dayF = ax_dayFactor();
+    if (SHARPEN > 0.0) {
+        // wyostrzenie zależne od kontrastu (jak CAS): mniej rozmyte tekstury w oddali
+        vec2 tx = 1.0 / vec2(viewWidth, viewHeight);
+        vec3 a = texture(colortex0, uv + vec2(tx.x, 0.0)).rgb;
+        vec3 b = texture(colortex0, uv - vec2(tx.x, 0.0)).rgb;
+        vec3 c = texture(colortex0, uv + vec2(0.0, tx.y)).rgb;
+        vec3 d = texture(colortex0, uv - vec2(0.0, tx.y)).rgb;
+        vec3 mn = min(min(min(a, b), min(c, d)), col);
+        vec3 mx = max(max(max(a, b), max(c, d)), col);
+        vec3 amp = sqrt(clamp(min(mn, 2.0 - mx) / max(mx, 1e-4), 0.0, 1.0));
+        vec3 w = -amp * (SHARPEN * 0.2);
+        col = max((col + (a + b + c + d) * w) / (1.0 + 4.0 * w), 0.0);
+    }
+#ifdef NIGHT_TINT
+    {
+        // noc: oko słabiej widzi kolory, ciemne miejsca chłodnieją
+        float l = ax_luma(col);
+        float k = (1.0 - dayF) * smoothstep(0.25, 0.0, l) * 0.55;
+        col = mix(col, l * vec3(0.55, 0.72, 1.0), k);
+    }
+#endif
 
 #ifdef BLOOM
     vec2 px = 1.0 / vec2(viewWidth, viewHeight);
