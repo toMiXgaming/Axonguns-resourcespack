@@ -8,7 +8,7 @@ QualityArmory w gen_przedmioty.py). Przedmiot w grze to `axon:<nazwa>` (komponen
 
 python3 gen_medyczne.py [nazwa ...]  ->  build/med_<nazwa>.json|png
 Do zipów: python3 dodaj_medyczne.py (pełna przebudowa: gen_axoncore.pliki() bierze je z build/)."""
-import json, os, sys
+import json, math, os, sys
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -48,6 +48,17 @@ DISPLAY = {
 }
 
 
+def rund(t, x, z, y0, y1, r, mat, tag='rund'):
+    """Okrągły walec (przekrój ~16-kąt z czterech prostopadłościanów): rolki i słoiki nie wyglądają na kanciaste."""
+    for a, b in ((1.0, 0.42), (0.42, 1.0), (0.92, 0.72), (0.72, 0.92)):
+        t.box((x - r * a, y0, z - r * b), (x + r * a, y1, z + r * b), mat, tag)
+
+
+def tape(t, f, to, tag='tape'):
+    """Pasek srebrnej taśmy naprawczej (ręczna łata)."""
+    t.box(f, to, 'tape_g', tag)
+
+
 def cross(t, x0, x1, y0, y1, z, sg, mat='redcross', bg=None):
     """Krzyż na ściance z = z (sg = -1 przód, +1 tył), opcjonalnie na białej łacie."""
     a, b = (z - 0.1, z) if sg < 0 else (z, z + 0.1)
@@ -71,39 +82,53 @@ def cross_top(t, x0, x1, z0, z1, y, mat='redcross', bg=None):
 
 
 def bandage():
-    """Rolka gazy z odwiniętym końcem i papierową banderolą."""
+    """Rolka gazy: okrągła, z warstwami na brzegu, odwiniętym, pofałdowanym końcem, agrafką i śladem krwi."""
     t = Tool('med_bandage')
-    x, z = 7.2, 7.6
-    octo(t, x, z, 0.0, 5.0, 3.4, 'gauze', 'roll')
-    octo(t, x, z, 0.3, 4.7, 3.52, 'gauze_d', 'layer')          # warstwy na brzegu rolki
-    t.vcyl(x, z, 5.0, 5.08, 1.1, 'black', k=0.72, tag='hole')            # gilza w środku
-    octo(t, x, z, 1.7, 3.3, 3.62, 'label', 'band')            # banderola
-    t.box((x - 1.3, 2.1, z - 3.68), (x + 1.3, 2.9, z - 3.62), 'redcross', 'stripe')
-    # odwinięty koniec leżący na ziemi
-    t.box((x + 2.4, 0.0, z - 1.8), (x + 8.2, 0.25, z + 1.6), 'gauze', 'tail')
-    t.box((x + 2.2, 0.25, z - 1.8), (x + 2.6, 3.6, z + 1.6), 'gauze', 'tailup')
-    t.box((x + 6.6, 0.25, z - 1.2), (x + 7.6, 0.32, z + 0.4), 'blood', 'stain')
+    x, z = 7.0, 7.6
+    rund(t, x, z, 0.0, 5.0, 3.5, 'gauze', 'roll')
+    for yy in (0.6, 1.8, 3.0, 4.2):                                     # widoczne zwoje na boku
+        rund(t, x, z, yy, yy + 0.18, 3.58, 'gauze_d', 'layer')
+    rund(t, x, z, 4.98, 5.06, 1.2, 'black', 'hole')                    # gilza
+    rund(t, x, z, 5.0, 5.04, 2.3, 'gauze_d', 'top')
+    # odwinięty koniec: schodzi z rolki, fałduje się na ziemi
+    t.box((x + 3.1, 0.3, z - 1.9), (x + 3.5, 4.4, z + 1.7), 'gauze', 'tailup')
+    t.box((x + 3.5, 0.0, z - 1.9), (x + 5.6, 0.3, z + 1.7), 'gauze', 'tail')
+    t.box((x + 5.6, 0.0, z - 1.8), (x + 6.4, 0.6, z + 1.6), 'gauze_d', 'fold')
+    t.box((x + 6.4, 0.0, z - 1.7), (x + 8.6, 0.25, z + 1.5), 'gauze', 'tail')
+    t.box((x + 7.0, 0.25, z - 1.0), (x + 8.0, 0.3, z + 0.3), 'blood', 'stain')
+    t.box((x + 4.2, 0.3, z + 0.6), (x + 4.9, 0.34, z + 1.3), 'blood', 'stain')
+    # agrafka wpięta w koniec
+    t.box((x + 4.0, 0.3, z - 1.3), (x + 5.6, 0.45, z - 1.15), 'steel_l', 'pin')
+    t.box((x + 4.0, 0.3, z - 0.8), (x + 5.4, 0.45, z - 0.65), 'steel_l', 'pin')
+    t.box((x + 5.4, 0.3, z - 1.35), (x + 5.8, 0.55, z - 0.6), 'steel', 'pinhead')
     return t
 
 
 def tourniquet():
-    """Opaska uciskowa: czarna taśma w pętli, drążek skręcający i czerwona zakładka."""
+    """Opaska uciskowa: zaokrąglona pętla z taśmy (ośmiokąt), klamra z drążkiem skręcającym i zaczepem,
+    czerwona zakładka i biała naszywka na godzinę, wypisana markerem."""
     t = Tool('med_tourniquet')
-    x0, x1, z0, z1 = 2.0, 14.0, 4.0, 12.0
-    h = 1.6
-    t.box((x0, 0.0, z0), (x1, h, z0 + 1.0), 'strap', 'strap')
-    t.box((x0, 0.0, z1 - 1.0), (x1, h, z1), 'strap', 'strap')
-    t.box((x0, 0.0, z0 + 1.0), (x0 + 1.0, h, z1 - 1.0), 'strap', 'strap')
-    t.box((x1 - 1.0, 0.0, z0 + 1.0), (x1, h, z1 - 1.0), 'strap', 'strap')
-    for xs in (4.0, 6.0, 8.0, 10.0, 12.0):                                 # przeszycia na taśmie
-        t.box((xs, h, z0 + 0.2), (xs + 0.25, h + 0.04, z0 + 0.8), 'strap_o', 'stitch')
-    t.box((6.0, h, z0 - 0.3), (10.0, h + 0.9, z0 + 1.3), 'black', 'clip')    # klamra z drążkiem
-    t.box((7.6, h + 0.9, z0 - 3.0), (8.4, h + 1.7, z0 + 4.2), 'black_e', 'rod')
-    t.box((7.4, h + 0.8, z0 - 3.2), (8.6, h + 1.9, z0 - 2.6), 'black', 'rodend')
-    t.box((7.4, h + 0.8, z0 + 3.9), (8.6, h + 1.9, z0 + 4.5), 'black', 'rodend')
-    t.box((x1 - 3.2, 0.0, z1 - 0.2), (x1 + 1.4, 0.9, z1 + 1.6), 'tab_red', 'tab')      # zakładka do ciągnięcia
-    t.box((x1 - 2.6, 0.9, z1 + 0.2), (x1 - 1.2, 0.95, z1 + 1.3), 'white_patch', 'tabmark')
-    t.box((x0 + 0.2, h, z1 - 0.8), (x0 + 3.2, h + 0.06, z1 - 0.2), 'white_patch', 'label')   # pole na godzinę
+    h = 1.5
+    cx, cz = 8.0, 8.2
+    segs = [((3.6, 2.6), (12.4, 3.6)), ((12.4, 3.6), (13.6, 4.8)), ((2.4, 3.6), (3.6, 4.8)),
+            ((12.6, 4.8), (13.6, 11.6)), ((2.4, 4.8), (3.4, 11.6)), ((12.4, 11.6), (13.6, 12.8)),
+            ((2.4, 11.6), (3.6, 12.8)), ((3.6, 12.8), (12.4, 13.8))]
+    for (x0, z0), (x1, z1) in segs:
+        t.box((x0, 0.0, z0), (x1, h, z1), 'strap', 'strap')
+    for xs in (4.6, 6.4, 9.6, 11.4):
+        t.box((xs, h, 13.0), (xs + 0.25, h + 0.04, 13.6), 'strap_o', 'stitch')
+    # klamra + drążek + zaczep (trójkątny hak z boku)
+    t.box((5.8, h, 2.3), (10.2, h + 0.9, 3.9), 'black', 'clip')
+    t.box((7.6, h + 0.9, -0.6), (8.4, h + 1.7, 6.8), 'black_e', 'rod')
+    for zz in (-0.8, 6.6):
+        t.box((7.4, h + 0.8, zz), (8.6, h + 1.9, zz + 0.6), 'black', 'rodend')
+    t.box((10.2, h, 4.4), (11.6, h + 1.6, 5.4), 'black', 'hook')
+    t.box((11.0, h + 1.2, 4.4), (11.6, h + 2.2, 5.4), 'black', 'hook')
+    # zakładka i naszywka „T: 14:20” (kreski markera)
+    t.box((12.4, 0.0, 13.4), (15.4, 0.9, 15.2), 'tab_red', 'tab')
+    t.box((3.0, h, 12.9), (6.2, h + 0.06, 13.7), 'white_patch', 'label')
+    for xs in (3.4, 4.2, 5.0, 5.6):
+        t.box((xs, h + 0.06, 13.1), (xs + 0.4, h + 0.08, 13.5), 'black', 'ink')
     return t
 
 
@@ -120,6 +145,10 @@ def first_aid_kit():
     cross_top(t, 6.0, 10.0, 6.0, 10.0, y1 + 0.3, mat='white_patch')
     t.box((x0 + 0.6, y1 + 0.3, z1 - 1.4), (x0 + 3.0, y1 + 0.36, z1 - 0.7), 'label', 'label')
     t.box((5.5, y1 + 0.3, z0 - 0.4), (10.5, y1 + 0.7, z0 + 0.4), 'strap', 'loop')          # uchwyt
+    tape(t, (x1 - 3.2, 0.4, z1), (x1 - 1.6, 3.4, z1 + 0.12))                                 # łata z taśmy
+    tape(t, (x1 - 3.6, y1 + 0.3, z1 - 1.0), (x1 - 1.2, y1 + 0.38, z1 + 0.12))
+    for xs in (x0 + 0.8, x0 + 1.6, x0 + 2.4):                                                 # ręczny szew
+        t.box((xs, 0.6, z1), (xs + 0.3, 1.2, z1 + 0.1), 'white_patch', 'stitch')
     return t
 
 
@@ -142,6 +171,10 @@ def military_medkit():
     t.box((7.0, 7.0, z1 - 0.8), (9.0, 7.6, z1 + 0.6), 'strap_o', 'pull')                   # uchwyt do wyrwania
     t.box((x0 - 0.3, 0.0, z0 + 0.4), (x0, 5.8, z1 - 0.4), 'canvas_d', 'edge')
     t.box((x1, 0.0, z0 + 0.4), (x1 + 0.3, 5.8, z1 - 0.4), 'canvas_d', 'edge')
+    tape(t, (x1 + 0.3, 1.0, z0 + 2.0), (x1 + 0.4, 4.6, z0 + 3.4))                            # taśma na rozdarciu
+    t.box((x0 + 2.0, 1.0, z1 + 0.15), (x0 + 6.0, 2.4, z1 + 0.22), 'white_patch', 'nametag')   # naszywka z nazwiskiem
+    for xs in (2.4, 3.2, 3.9, 4.8):
+        t.box((x0 + xs, 1.5, z1 + 0.22), (x0 + xs + 0.5, 1.9, z1 + 0.25), 'black', 'marker')
     return t
 
 
@@ -156,21 +189,29 @@ def splint():
         t.box((xs + 0.2, 1.3, 5.1), (xs + w - 0.2, 1.4, 10.9), 'gauze_d', 'wrapline')
     t.box((8.0, 0.0, 11.0), (9.6, 0.25, 14.4), 'gauze', 'tail')                            # luźny koniec
     t.box((1.0, 0.0, 7.0), (15.0, 0.6, 9.0), 'rag', 'padding')                             # podkładka
+    for xs in (3.1, 8.0, 12.7):                                                              # supły ze sznurka
+        t.box((xs, 1.3, 10.4), (xs + 0.5, 1.8, 11.2), 'cord', 'knot')
     return t
 
 
 def painkillers():
-    """Słoiczek tabletek z białą nakrętką i etykietą, obok dwie tabletki."""
+    """Słoiczek tabletek: okrągły, biała karbowana nakrętka, ręcznie wypisana papierowa etykieta przyklejona taśmą,
+    obok rozsypane tabletki."""
     t = Tool('med_painkillers')
     x, z = 7.0, 7.4
-    octo(t, x, z, 0.0, 6.6, 2.4, 'pill', 'jar')
-    octo(t, x, z, 6.6, 8.4, 2.55, 'cap_white', 'cap')
-    for yy in (6.9, 7.5, 8.1):                                                              # rowki nakrętki
-        octo(t, x, z, yy, yy + 0.2, 2.62, 'plastic_g', 'ridge')
-    octo(t, x, z, 1.6, 5.2, 2.48, 'label', 'label')
-    t.box((x - 1.4, 3.6, z - 2.56), (x + 1.4, 4.4, z - 2.5), 'redcross', 'stripe')
-    t.box((x - 1.0, 2.2, z - 2.56), (x + 1.0, 2.6, z - 2.5), 'black', 'text')
-    for px, pz in ((11.6, 6.0), (12.4, 9.4)):                                               # tabletki
+    rund(t, x, z, 0.0, 6.4, 2.4, 'pill', 'jar')
+    rund(t, x, z, 6.4, 6.7, 2.0, 'pill', 'neck')
+    rund(t, x, z, 6.7, 8.5, 2.55, 'cap_white', 'cap')
+    for k in range(6):                                                   # karby nakrętki
+        ang = k * math.pi / 3
+        t.box((x + 2.5 * math.cos(ang) - 0.15, 6.8, z + 2.5 * math.sin(ang) - 0.15),
+              (x + 2.5 * math.cos(ang) + 0.15, 8.4, z + 2.5 * math.sin(ang) + 0.15), 'plastic_g', 'ridge')
+    t.box((x - 1.9, 1.6, z + 2.36), (x + 1.9, 5.0, z + 2.5), 'label', 'label')
+    t.box((x - 1.5, 3.8, z + 2.5), (x + 1.2, 4.2, z + 2.56), 'redcross', 'stripe')
+    for xs, ww in ((-1.4, 1.0), (-0.2, 0.6), (0.6, 0.9)):                 # „pismo”
+        t.box((x + xs, 2.6, z + 2.5), (x + xs + ww, 2.9, z + 2.56), 'black', 'text')
+    tape(t, (x - 0.5, 1.2, z + 2.52), (x + 0.5, 5.4, z + 2.62))
+    for px, pz in ((11.4, 6.0), (12.6, 9.0), (10.8, 10.6)):
         t.box((px - 0.8, 0.0, pz - 0.8), (px + 0.8, 0.6, pz + 0.8), 'cap_white', 'pill')
         t.box((px - 0.6, 0.6, pz - 0.05), (px + 0.6, 0.64, pz + 0.05), 'plastic_g', 'score')
     return t
