@@ -105,15 +105,16 @@ void main() {
     if (hasSkylight && isEyeInWater == 0) {
         vec3 sunP = sunPosition;
         vec4 sc = gbufferProjection * vec4(sunP, 1.0);
-        if (sc.w > 0.0) {
+        float sunH = ax_sunDirWorld().y;
+        if (sc.w > 0.0 && sunH > -0.02 && rainStrength < 0.999) {
             vec2 ss = sc.xy / sc.w * 0.5 + 0.5;
             float vis = 0.0;
-            for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) {
-                vec2 q = ss + vec2(x, y) * 0.006 * vec2(viewHeight / viewWidth, 1.0);
+            // 9 próbek zamiast 25 (liczone w każdym pikselu ekranu)
+            for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+                vec2 q = ss + vec2(x, y) * 0.010 * vec2(viewHeight / viewWidth, 1.0);
                 if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) vis += texture(depthtex1, q).r >= 1.0 ? 1.0 : 0.0;
             }
-            vis /= 25.0;
-            float sunH = ax_sunDirWorld().y;
+            vis /= 9.0;
             vis *= smoothstep(-0.02, 0.06, sunH) * (1.0 - rainStrength);
             if (vis > 0.0) {
                 float asp = viewWidth / viewHeight;

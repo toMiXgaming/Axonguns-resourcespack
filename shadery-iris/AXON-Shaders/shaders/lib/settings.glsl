@@ -62,3 +62,16 @@ const bool shadowHardwareFiltering = true;
 #define LOW_HP_EFFECT
 #define HURT_FLASH
 #define RAID_SKY 1 // [0 1 2]
+
+// --- Efekty specjalne (profil AXON)
+#define VOLUMETRIC_LIGHT 0 // [0 1 2]
+#define VL_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
+//#define CLOUD_SHADOWS
+//#define CLOUD_LIGHTING
+//#define AURORA
+//#define SHOOTING_STARS
+//#define RAINBOW
+//#define TWILIGHT_GLOW
+//#define WATER_PLUS
+//#define LEAF_GLOW
+//#define TORCH_FLICKER

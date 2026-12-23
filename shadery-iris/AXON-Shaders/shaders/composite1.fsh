@@ -5,6 +5,57 @@
 
 uniform sampler2D colortex3;
 uniform sampler2D depthtex1;
+#if VOLUMETRIC_LIGHT > 0
+uniform sampler2D depthtex0;
+uniform sampler2DShadow shadowtex0;
+
+// Światło wolumetryczne: marsz od kamery przez mapę cieni; widać snopy światła między drzewami,
+// w porannej mgle i z otworów jaskiń. Zastępuje promienie z ekranu.
+vec3 ax_volumetric(vec2 tc) {
+    float d = texture(depthtex0, tc).r;
+    vec4 vp = gbufferProjectionInverse * vec4(vec3(tc, d) * 2.0 - 1.0, 1.0);
+    vec3 v = vp.xyz / vp.w;
+    vec3 pw = mat3(gbufferModelViewInverse) * v;
+    float dist = length(pw);
+    vec3 dirW = pw / max(dist, 1e-4);
+    float maxD = min(dist, shadowDistance * 0.92);
+#if VOLUMETRIC_LIGHT >= 2
+    const int N = 16;
+#else
+    const int N = 10;
+#endif
+    // kroki gęściej przy kamerze
+    vec3 lightW = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+    float cosT = dot(dirW, lightW);
+    float phase = 0.05 + 0.9 * pow(max(cosT, 0.0), 6.0) + 0.6 * pow(max(cosT, 0.0), 40.0);
+    float sunH = ax_sunDirWorld().y;
+    float golden = 1.0 - smoothstep(0.05, 0.40, abs(sunH));
+    float dens = (0.0025 + 0.005 * golden + 0.006 * rainStrength) * FOG_DENSITY;
+    vec4 s0 = shadowProjection * (shadowModelView * vec4(gbufferModelViewInverse[3].xyz, 1.0));
+    vec4 s1 = shadowProjection * (shadowModelView * vec4(gbufferModelViewInverse[3].xyz + dirW * maxD, 1.0));
+    float j = ax_ign(gl_FragCoord.xy);
+    float acc = 0.0;
+    float prevT = 0.0;
+    for (int i = 0; i < N; i++) {
+        float f = (float(i) + j) / float(N);
+        f *= f;
+        vec4 sp = mix(s0, s1, f);
+        float df = length(sp.xy) * 0.85 + 0.15;
+        vec3 s = vec3(sp.xy / df, sp.z * 0.2) * 0.5 + 0.5;
+        float t = f * maxD;
+        float lit = texture(shadowtex0, vec3(s.xy, s.z - 0.0002));
+        acc += lit * (t - prevT) * exp(-dens * t);
+        prevT = t;
+    }
+    // za zasięgiem mapy cieni: oświetlone
+    if (dist > maxD) acc += (exp(-dens * maxD) - exp(-dens * min(dist, far))) / max(dens, 1e-5) * 0.6;
+    float eyeSky = eyeBrightnessSmooth.y / 240.0;
+    vec3 lc = ax_lightColor() * vec3(1.0, 0.90, 0.75);
+    // niebo ma już własne rozpraszanie: tam słabiej
+    float skyK = d >= 1.0 ? 0.35 : 1.0;
+    return lc * acc * dens * phase * VL_STRENGTH * 0.55 * skyK * mix(0.15, 1.0, eyeSky);
+}
+#endif
 
 in vec2 uv;
 layout(location = 0) out vec4 outColor;
@@ -12,6 +63,9 @@ layout(location = 0) out vec4 outColor;
 
 void main() {
     vec3 col = texture(colortex3, uv).rgb;
+#if VOLUMETRIC_LIGHT > 0
+    if (hasSkylight && isEyeInWater == 0) col += ax_volumetric(uv);
+#endif
 #if GODRAYS > 0
     if (hasSkylight && isEyeInWater == 0) {
         vec4 sc = gbufferProjection * vec4(shadowLightPosition, 1.0);
@@ -24,22 +78,26 @@ void main() {
 #else
             const int N = 16;
 #endif
-            vec2 delta = (ss - uv) / float(N) * 0.9;
-            vec2 p = uv + delta * ax_ign(gl_FragCoord.xy);
-            float acc = 0.0;
-            for (int i = 0; i < N; i++) {
-                vec2 q = clamp(p, 0.0, 1.0);
-                acc += texture(depthtex1, q).r >= 1.0 ? 1.0 : 0.0;
-                p += delta;
-            }
-            acc /= float(N);
             vec2 asp = vec2(viewWidth / viewHeight, 1.0);
             float fall = exp(-length((uv - ss) * asp) * 2.2);
             float sunH = ax_sunDirWorld().y;
             float eyeSky = eyeBrightnessSmooth.y / 240.0;
             vec3 rc = ax_lightColor() * vec3(1.0, 0.85, 0.65) * 0.10 * GODRAYS_STRENGTH;
             rc *= 1.0 + 1.5 * (1.0 - smoothstep(0.05, 0.4, abs(sunH)));   // mocniej przy wschodzie i zachodzie
-            col += rc * acc * fall * eyeSky * (1.0 - rainStrength);
+            rc *= fall * eyeSky * (1.0 - rainStrength);
+            float acc = 0.0;
+            // daleko od słońca, w nocy i w deszczu promieni nie widać: bez pętli
+            if (ax_luma(rc) > 0.0015) {
+                vec2 delta = (ss - uv) / float(N) * 0.9;
+                vec2 p = uv + delta * ax_ign(gl_FragCoord.xy);
+                for (int i = 0; i < N; i++) {
+                    vec2 q = clamp(p, 0.0, 1.0);
+                    acc += texture(depthtex1, q).r >= 1.0 ? 1.0 : 0.0;
+                    p += delta;
+                }
+                acc /= float(N);
+            }
+            col += rc * acc;
         }
     }
 #endif

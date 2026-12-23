@@ -32,6 +32,7 @@ uniform int heldBlockLightValue;
 uniform int heldBlockLightValue2;
 uniform int frameCounter;
 uniform int moonPhase;
+uniform int worldDay;
 uniform ivec2 eyeBrightnessSmooth;
 uniform bool is_hurt;
 uniform bool hasSkylight;
@@ -147,6 +148,34 @@ vec3 ax_skyAmbient() {
 // ---------------------------------------------------------------- niebo
 vec3 ax_clouds(vec3 dir, vec3 base, bool detail);
 
+
+#ifdef AURORA
+// siła zorzy tej nocy: nie co noc (zależy od dnia), tylko przy pogodzie i bez rajdu
+float ax_auroraK() {
+    float k = 1.0 - smoothstep(-0.20, -0.04, ax_sunDirWorld().y);
+    k *= (1.0 - rainStrength) * (1.0 - ax_raid());
+    return k * smoothstep(0.62, 0.48, ax_hash12(vec2(float(worldDay % 4096), 3.7)));
+}
+vec3 ax_aurora(vec3 dir) {
+    vec3 acc = vec3(0.0);
+    float t = frameTimeCounter * 0.03;
+    const int N = 16;
+    float j = ax_hash12(dir.xz * 4096.0 + float(frameCounter % 64) * 7.1) / float(N);   // bez gl_FragCoord: plik jest też w vsh
+    for (int i = 0; i < N; i++) {
+        float f = float(i) / float(N) + j;
+        float h = 0.75 + f * 0.65;                       // wysokość warstwy
+        vec2 q = dir.xz / (dir.y + 0.04) * h * 1.6 + cameraPosition.xz * 0.0004;
+        // wstęgi wzdłuż falującej linii
+        float w = q.x * 0.55 + q.y * 0.20 + sin(q.y * 0.9 + t * 6.0) * 0.9 + ax_noise(q * 0.45 + vec2(t * 2.0, 0.0)) * 2.4;
+        float rib = pow(1.0 - abs(sin(w)), 9.0);
+        rib *= 0.35 + 0.65 * ax_noise(vec2(q.x * 3.0 - t * 18.0, q.y * 0.6));
+        vec3 c = mix(vec3(0.10, 1.00, 0.45), vec3(0.55, 0.20, 1.00), smoothstep(0.25, 1.0, f));
+        acc += c * rib * (1.0 - f * 0.75);
+    }
+    return acc / float(N) * 0.55 * smoothstep(0.02, 0.25, dir.y) * ax_nightScale();
+}
+#endif
+
 vec3 ax_skyBase(vec3 dir) {
     vec3 sunW = ax_sunDirWorld();
     float h = sunW.y;
@@ -220,6 +249,66 @@ vec3 ax_sky(vec3 dir, bool withBodies) {
             col += vec3(0.8, 0.85, 1.0) * star * tw * 0.6 * (1.0 - dayF) * (1.0 - rainStrength) * smoothstep(0.0, 0.2, dir.y);
         }
 #endif
+#ifdef TWILIGHT_GLOW
+        {
+            // pas Wenus: różowa poświata nad horyzontem po stronie przeciwnej do słońca, pod nią niebieski cień Ziemi
+            float tw = smoothstep(-0.14, -0.01, sunW.y) * (1.0 - smoothstep(0.02, 0.16, sunW.y));
+            float anti = pow(max(-cosS, 0.0) * 0.5 + 0.5, 2.0);
+            float belt = exp(-pow((dir.y - 0.10) / 0.07, 2.0));
+            float shadowB = exp(-pow((dir.y - 0.02) / 0.035, 2.0));
+            col += (vec3(0.50, 0.26, 0.36) * belt * 0.55 - vec3(0.06, 0.04, 0.0) * shadowB) * tw * anti * (1.0 - rainStrength) * (1.0 - ax_raid());
+            // halo wokół księżyca
+            float mh = max(cosM, 0.0);
+            col += vec3(0.55, 0.65, 1.0) * (pow(mh, 900.0) * 0.35 + pow(mh, 40.0) * 0.035) * (1.0 - dayF) * (1.0 - rainStrength * 0.7);
+        }
+#endif
+#ifdef AURORA
+        if (dir.y > 0.02) {
+            // zorza polarna: nie co noc (zależy od dnia), zielone wstęgi u dołu, fioletowe u góry
+            float nightK = ax_auroraK();
+            if (nightK > 0.0) col += ax_aurora(dir) * nightK;
+        }
+#endif
+#ifdef SHOOTING_STARS
+        if (dir.y > 0.05 && dayF < 0.5) {
+            // spadające gwiazdy: co kilka sekund krótka, jasna smuga
+            float cyc = frameTimeCounter / 6.5;
+            float id = floor(cyc);
+            float ph = fract(cyc) * 6.5;
+            float hs = ax_hash12(vec2(id, 1.3));
+            if (ph < 0.8 && hs < 0.55) {
+                vec3 a = normalize(vec3(ax_hash12(vec2(id, 2.1)) * 2.0 - 1.0, 0.45 + 0.45 * ax_hash12(vec2(id, 3.9)), ax_hash12(vec2(id, 5.3)) * 2.0 - 1.0));
+                vec3 mv = normalize(cross(a, normalize(vec3(ax_hash12(vec2(id, 7.7)) - 0.5, 0.3, ax_hash12(vec2(id, 9.1)) - 0.5))));
+                float pr = ph / 0.8;
+                vec3 head = normalize(a + mv * 0.30 * pr);
+                vec3 tail = normalize(a + mv * 0.30 * max(pr - 0.22, 0.0));
+                vec3 ba = head - tail;
+                float hh = clamp(dot(dir - tail, ba) / max(dot(ba, ba), 1e-6), 0.0, 1.0);
+                float ds = length(dir - tail - ba * hh);
+                float streak = smoothstep(0.0022, 0.0, ds) * hh * hh * sin(pr * AX_PI);
+                col += vec3(1.0, 0.92, 0.80) * streak * 2.5 * (1.0 - dayF * 2.0) * (1.0 - rainStrength);
+            }
+        }
+#endif
+#ifdef RAINBOW
+        {
+            // tęcza po deszczu, naprzeciw słońca: łuk 42° i słabszy, odwrócony łuk 51°
+            float rb = smoothstep(0.15, 0.6, wetness) * (1.0 - smoothstep(0.02, 0.25, rainStrength)) * dayF
+                     * (1.0 - smoothstep(0.55, 0.75, sunW.y)) * (1.0 - ax_raid());
+            if (rb > 0.0 && dir.y > -0.02) {
+                float ang = degrees(acos(clamp(dot(dir, -sunW), -1.0, 1.0)));
+                float x1 = (ang - 40.4) / 2.4;          // 0 = fiolet, 1 = czerwień
+                float x2 = 1.0 - (ang - 50.2) / 3.6;
+                vec3 c1 = clamp(abs(fract(0.78 * (1.0 - x1) + vec3(0.0, 2.0, 1.0) / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+                vec3 c2 = clamp(abs(fract(0.78 * (1.0 - x2) + vec3(0.0, 2.0, 1.0) / 3.0) * 6.0 - 3.0) - 1.0, 0.0, 1.0);
+                float m1 = smoothstep(0.0, 0.25, x1) * smoothstep(1.0, 0.75, x1);
+                float m2 = smoothstep(0.0, 0.25, x2) * smoothstep(1.0, 0.75, x2) * 0.35;
+                float bright = ang < 40.4 ? 0.06 * smoothstep(30.0, 40.4, ang) : 0.0;   // jaśniej wewnątrz łuku
+                float fadeH = smoothstep(-0.02, 0.10, dir.y);
+                col += (c1 * m1 + c2 * m2 + bright) * ax_lightColor() * 0.08 * rb * fadeH;
+            }
+        }
+#endif
     }
 #if CLOUDS > 0
     if (dir.y > 0.0) col = ax_clouds(dir, col, withBodies);
@@ -241,6 +330,9 @@ vec3 ax_clouds(vec3 dir, vec3 base, bool detail) {
     float n = ax_fbm(p * 1.1, oct);
     float cover = mix(0.54, 0.30, rainStrength);
     cover = mix(cover, 0.38, ax_raid());
+#ifdef AURORA
+    cover += 0.16 * ax_auroraK();   // noc z zorzą jest pogodna
+#endif
     float d = smoothstep(cover, cover + 0.30, n);
 #if CLOUDS >= 3
     if (detail) {
@@ -259,6 +351,16 @@ vec3 ax_clouds(vec3 dir, vec3 base, bool detail) {
     // jasna krawędź od słońca, ciemniejszy spód
     float thick = smoothstep(cover, cover + 0.55, n);
     vec3 lit = ax_lightColor() * (0.25 + 0.75 * pow(cosS, 4.0)) * (1.0 - thick * 0.5) * 0.38;
+#ifdef CLOUD_LIGHTING
+    if (detail) {
+        // światło przez chmurę: próbka gęstości w stronę słońca (cień własny) i srebrne brzegi pod słońce
+        vec2 toSun = sunW.xz / max(sunW.y + 0.15, 0.08);
+        float n2 = ax_fbm(p * 1.1 + toSun * 0.06, max(oct - 2, 2));
+        float trans = exp(-max(n2 - cover, 0.0) * 6.0);
+        float silver = pow(cosS, 10.0) * (1.0 - thick) * 1.6;
+        lit = ax_lightColor() * (0.18 + 0.95 * trans * (0.35 + 0.65 * pow(cosS, 3.0)) + silver) * 0.40;
+    }
+#endif
     vec3 amb = ax_skyAmbient() * 1.3;
     vec3 cc = amb + lit;
     cc = mix(cc, vec3(ax_luma(cc)) * 0.7, rainStrength * 0.6);
@@ -280,18 +382,13 @@ vec3 ax_fog(vec3 color, vec3 viewPos) {
     if (isEyeInWater == 2) return mix(color, vec3(1.0, 0.30, 0.05), 1.0 - exp(-dist * 0.9));
     if (isEyeInWater == 3) return mix(color, vec3(0.6, 0.7, 0.8), 1.0 - exp(-dist * 0.6));
 
-    vec3 fc;
     float dens;
+    float eyeSky = eyeBrightnessSmooth.y / 240.0;
     if (!hasSkylight) {
-        fc = pow(fogColor, vec3(2.2)) * 0.8;
         dens = 0.012;
     } else {
-        fc = ax_sky(normalize(vec3(dirW.x, max(dirW.y, 0.0) * 0.35 + 0.03, dirW.z)), false);
-        float eyeSky = eyeBrightnessSmooth.y / 240.0;
-        fc *= mix(0.08, 1.0, eyeSky);                     // w jaskiniach mgła ciemna
         dens = 0.0018 + 0.010 * rainStrength + 0.004 * ax_raid();
         // niska mgła przy ziemi rano i wieczorem
-        float y = viewPos.y;
         float worldY = (gbufferModelViewInverse * vec4(viewPos, 1.0)).y + cameraPosition.y;
         float golden = 1.0 - smoothstep(0.0, 0.35, ax_sunDirWorld().y);
         dens += 0.006 * golden * exp(-max(worldY - 62.0, 0.0) * 0.06) * eyeSky;
@@ -299,8 +396,14 @@ vec3 ax_fog(vec3 color, vec3 viewPos) {
     dens *= FOG_DENSITY;
     float f = 1.0 - exp(-dist * dens);
     // granica wczytanego świata
-    f = max(f, smoothstep(far * 0.80, far * 1.0, dist) * (hasSkylight ? 1.0 : 0.6));
-    vec3 c = mix(color, fc, clamp(f, 0.0, 1.0));
+    f = clamp(max(f, smoothstep(far * 0.80, far * 1.0, dist) * (hasSkylight ? 1.0 : 0.6)), 0.0, 1.0);
+    vec3 c = color;
+    if (f > 0.002) {
+        // kolor mgły: niebo bez chmur (fbm chmur dla każdego piksela świata był najdroższą częścią gbufferów)
+        vec3 fc = hasSkylight ? ax_skyBase(normalize(vec3(dirW.x, max(dirW.y, 0.0) * 0.35 + 0.03, dirW.z))) * mix(0.08, 1.0, eyeSky)
+                              : pow(fogColor, vec3(2.2)) * 0.8;
+        c = mix(color, fc, f);
+    }
     // ślepota i ciemność
     float bl = max(blindness, darknessFactor);
     c = mix(c, vec3(0.0), clamp(bl * smoothstep(2.0, 8.0, dist), 0.0, 1.0));
@@ -331,13 +434,34 @@ float ax_shadow(vec3 viewPos, vec3 normalView, float nl) {
     float radius = SHADOW_SOFTNESS * 1.6 * texel;
     float ang = ax_ign(gl_FragCoord.xy) * 6.2831853;
     float acc = 0.0;
+    float sh;
+#if SHADOW_SAMPLES > 8
+    // najpierw 6 próbek na brzegu dysku: w pełnym słońcu albo pełnym cieniu (większość ekranu) reszta niepotrzebna
+    for (int i = 0; i < 6; i++) {
+        float a = float(i) * 1.04719755 + ang;
+        acc += texture(shadowtex0, vec3(s.xy + vec2(cos(a), sin(a)) * radius * 0.92, s.z));
+    }
+    if (acc < 0.001 || acc > 5.999) {
+        sh = acc / 6.0;
+    } else {
+        acc *= 0.5;
+        for (int i = 0; i < SHADOW_SAMPLES; i++) {
+            float r = sqrt((float(i) + 0.5) / float(SHADOW_SAMPLES));
+            float a = float(i) * 2.39996323 + ang;
+            vec2 o = vec2(cos(a), sin(a)) * r * radius;
+            acc += texture(shadowtex0, vec3(s.xy + o, s.z));
+        }
+        sh = acc / (float(SHADOW_SAMPLES) + 3.0);
+    }
+#else
     for (int i = 0; i < SHADOW_SAMPLES; i++) {
         float r = sqrt((float(i) + 0.5) / float(SHADOW_SAMPLES));
         float a = float(i) * 2.39996323 + ang;
         vec2 o = vec2(cos(a), sin(a)) * r * radius;
         acc += texture(shadowtex0, vec3(s.xy + o, s.z));
     }
-    float sh = acc / float(SHADOW_SAMPLES);
+    sh = acc / float(SHADOW_SAMPLES);
+#endif
     // płynne przejście na końcu zasięgu cieni
     float fade = smoothstep(shadowDistance * 0.80, shadowDistance * 0.98, dist);
     return mix(sh, -1.0, fade);
@@ -370,9 +494,25 @@ vec3 ax_lighting(vec3 albedo, vec3 n, vec2 lm, vec3 viewPos, float sss, out floa
     sunVis = sh;
 
     vec3 direct = ax_lightColor() * diff * sh;
+#ifdef LEAF_GLOW
+    if (sss > 0.5) {
+        // liście i trawa pod słońce: światło przechodzi przez nie i świecą ciepło
+        float back = pow(max(dot(normalize(viewPos), L), 0.0), 5.0);
+        direct += ax_lightColor() * back * sh * 1.6 * albedo;
+    }
+#endif
     vec3 amb = ax_skyAmbient() * (lm.y * lm.y) * (0.70 + 0.30 * dot(n, upV));
     vec3 blockC = vec3(1.00, 0.60, 0.30) * BLOCKLIGHT_BRIGHTNESS;
     vec3 block = blockC * (pow(lm.x, 3.2) * 1.3 + pow(lm.x, 10.0) * 1.2);
+#ifdef TORCH_FLICKER
+    if (lm.x > 0.05) {
+        // ogień nie świeci równo: lekkie, płynne migotanie światła pochodni i lamp
+        vec3 wpF = (gbufferModelViewInverse * vec4(viewPos, 1.0)).xyz + cameraPosition;
+        float tf = frameTimeCounter;
+        float fl = ax_noise(wpF.xz * 0.35 + wpF.y * 0.2 + vec2(tf * 4.3, tf * 3.1)) * 0.6 + ax_noise(vec2(tf * 11.0, wpF.x * 0.3)) * 0.4;
+        block *= 0.90 + 0.18 * fl;
+    }
+#endif
 #ifdef HANDHELD_LIGHT
     float hl = float(max(heldBlockLightValue, heldBlockLightValue2));
     if (hl > 0.0) {

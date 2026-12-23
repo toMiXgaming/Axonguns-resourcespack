@@ -16,6 +16,17 @@ Co jest w środku:
 - efekt małego życia (wyblakły obraz, pulsujące czerwone brzegi) i błysk przy trafieniu,
 - czerwone niebo podczas rajdu (sygnał z AxonScoreboard 1.9.1+).
 
+Profil AXON (efekty specjalne, wydajność zbliżona do Ultra):
+- światło wolumetryczne z mapy cieni (snopy między drzewami, w mgle, z otworów jaskiń) zamiast promieni z ekranu,
+- cienie chmur na ziemi, światło w chmurach (cień własny, srebrne brzegi), zorza w niektóre pogodne noce,
+  spadające gwiazdy, tęcza po deszczu, różowy pas zmierzchu i halo księżyca,
+- lepsza woda: głębia i kolor, piana przy brzegu, załamanie, iskry słońca; liście świecą pod słońce, pochodnie migoczą,
+- cienie 3072 / 160 bloków z 16 próbkami, SSAO i odbicia na poziomie High, żeby zmieścić się w budżecie Ultra.
+
+Optymalizacje (wszystkie profile): mgła liczy kolor nieba bez chmur i pomija piksele bez mgły, miękkie cienie
+kończą po 6 próbkach w pełnym słońcu i w pełnym cieniu, promienie słońca liczą się tylko w pobliżu słońca,
+flara sprawdza 9 zamiast 25 próbek.
+
 Zgodność z paczką AXON:
 - napisy, minimapa, kompas, /mapa, okna AxonOverlay/AxonItems, menu AxonGuns są rysowane logiką
   shaderów paczki (rendertype_text) na osobnej warstwie (colortex7), nakładanej w final bez efektów,

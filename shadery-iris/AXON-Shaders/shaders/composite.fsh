@@ -201,6 +201,21 @@ void main() {
     }
 #endif
 
+#ifdef CLOUD_SHADOWS
+    if (hasSkylight && data.b > 0.01 && mat != MAT_WATER && mat != MAT_HAND && d0 == d1 && isEyeInWater == 0) {
+        // cienie chmur: plamy cienia przesuwają się po ziemi razem z wiatrem
+        vec3 sunW = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+        if (sunW.y > 0.05) {
+            vec3 wp = (gbufferModelViewInverse * vec4(p, 1.0)).xyz + cameraPosition;
+            vec2 cp = wp.xz + sunW.xz / sunW.y * (230.0 - wp.y);
+            float cn = ax_fbm(cp * 0.0045 + vec2(frameTimeCounter * 0.010, frameTimeCounter * 0.004), 3);
+            float cover = mix(0.54, 0.30, rainStrength);
+            float shade = smoothstep(cover - 0.02, cover + 0.22, cn) * (1.0 - rainStrength * 0.8);
+            col *= 1.0 - 0.42 * shade * data.b * smoothstep(0.05, 0.25, sunW.y);
+        }
+    }
+#endif
+
 #ifdef WET_SURFACES
     if (wetness > 0.01 && mat == MAT_BLOCK && d0 == d1 && isEyeInWater == 0) {
         vec3 upV = normalize(gbufferModelView[1].xyz);
@@ -239,6 +254,28 @@ void main() {
         rW.y = abs(rW.y);
         float skyL = smoothstep(0.3, 0.9, data.b);
         vec3 refl = ax_sky(normalize(rW), false) * skyL + ax_skyAmbient() * 0.05 * (1.0 - skyL);
+#ifdef WATER_PLUS
+        {
+            vec3 pf = viewFromDepth(uv, d1);
+            float thick = d1 >= 1.0 ? 64.0 : max(length(pf) - length(p), 0.0);
+            // załamanie: dno pod falującą wodą lekko się przesuwa (tylko gdy obok też jest woda)
+            vec2 ro = n.xy * 0.035 * clamp(thick * 0.3, 0.0, 1.0) / max(-p.z * 0.08 + 1.0, 1.0);
+            if (int(texture(colortex1, uv + ro).a * 255.0 + 0.5) == MAT_WATER) col = texture(colortex0, uv + ro).rgb;
+            // głęboka woda ciemnieje i robi się turkusowa, płytka zostaje przejrzysta
+            vec3 deep = vec3(0.010, 0.045, 0.055) * (ax_skyAmbient() * 1.5 + ax_lightColor() * 0.12) * (0.25 + 0.75 * data.b);
+            col = mix(col, deep, (1.0 - exp(-thick * 0.18)) * 0.75);
+            // piana przy brzegu
+            vec3 wpw = (gbufferModelViewInverse * vec4(p, 1.0)).xyz + cameraPosition;
+            float fn = ax_noise(wpw.xz * 3.0 + frameTimeCounter * vec2(0.35, 0.22)) * 0.6 + ax_noise(wpw.xz * 7.0 - frameTimeCounter * 0.5) * 0.4;
+            float foam = (1.0 - smoothstep(0.0, 0.45, thick)) * smoothstep(0.35, 0.65, fn + (0.45 - thick));
+            col = mix(col, vec3(0.85, 0.88, 0.86) * (ax_skyAmbient() * 1.4 + ax_lightColor() * 0.5) * (0.3 + 0.7 * data.b), foam * 0.55);
+            // iskry słońca na falach
+            vec3 L = normalize(shadowLightPosition);
+            float glint = step(0.93, ax_noise(wpw.xz * 14.0 + frameTimeCounter * vec2(1.3, -0.9)))
+                        * pow(max(dot(r, L), 0.0), 60.0) * smoothstep(0.6, 0.9, data.b);
+            col += ax_lightColor() * glint * 6.0 * (1.0 - rainStrength);
+        }
+#endif
 #if WATER_REFLECTIONS > 0
         vec4 ssr = ax_ssr(p, r);
         refl = mix(refl, ssr.rgb, ssr.a);
