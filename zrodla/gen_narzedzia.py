@@ -222,6 +222,12 @@ MATS.update({
     'black': dict(kind='t_metal', base=(38, 38, 42), wear=(108, 110, 116), edge=0.8, rust=0.12, var=0.07),
     'black_e': dict(kind='t_metal', base=(66, 68, 74), wear=(156, 158, 164), edge=0.7, rust=0.06),
     'forged': dict(kind='t_metal', base=(60, 62, 68), wear=(150, 152, 158), edge=0.8, rust=0.1),
+    'steel2': dict(kind='t_metal', base=(120, 124, 130), wear=(196, 200, 206), edge=0.7, rust=0.0, var=0.07),
+    'steel2_d': dict(kind='t_metal', base=(72, 76, 84), wear=(150, 154, 162), edge=0.75, rust=0.0, var=0.07),
+    'steel2_l': dict(kind='t_metal', base=(158, 162, 168), wear=(224, 226, 230), edge=0.6, rust=0.0, var=0.06),
+    'rail2': dict(kind='t_metal', base=(98, 100, 106), wear=(176, 178, 184), edge=0.7, rust=0.04, var=0.08),
+    'leaf2': dict(kind='t_metal', base=(70, 74, 80), wear=(160, 164, 172), edge=0.85, rust=0.03, var=0.07),
+    'edge_b': dict(kind='t_metal', base=(214, 218, 222), wear=(246, 248, 250), edge=0.4, rust=0.0, var=0.04),
     'rail': dict(kind='t_metal', base=(92, 86, 84), wear=(160, 150, 144), edge=0.7, rust=0.3),
     'leaf': dict(kind='t_metal', base=(52, 54, 58), wear=(130, 132, 138), edge=0.8, rust=0.32),
     'brass': dict(kind='t_metal', base=(196, 158, 74), wear=(240, 214, 140), edge=0.6, rust=0.0, var=0.07),
@@ -234,7 +240,7 @@ MATS.update({
     'diamond_d': dict(kind='t_metal', base=(36, 128, 134), wear=(120, 214, 214), edge=0.6, rust=0.0, var=0.08),
     'diamond_e': dict(kind='t_metal', base=(150, 244, 238), wear=(226, 255, 252), edge=0.5, rust=0.0, var=0.06),
     'gem': dict(kind='t_metal', base=(70, 200, 216), wear=(190, 250, 255), edge=0.5, rust=0.0, var=0.05),
-    'paint_olive': dict(kind='t_metal', base=(82, 90, 60), wear=(150, 150, 140), edge=0.6, rust=0.2, paint=(84, 94, 58), chip=0.6),
+    'paint_olive': dict(kind='t_metal', base=(82, 90, 60), wear=(150, 150, 140), edge=0.6, rust=0.0, paint=(92, 104, 62), chip=0.25),
     'paint_red': dict(kind='t_metal', base=(112, 112, 116), wear=(180, 180, 184), edge=0.5, rust=0.25, paint=(150, 44, 36), chip=0.6),
     'paint_blue': dict(kind='t_metal', base=(112, 112, 116), wear=(180, 180, 184), edge=0.5, rust=0.2, paint=(40, 76, 120), chip=0.5),
     'g10': dict(kind='t_metal', base=(46, 48, 46), wear=(96, 98, 94), edge=0.6, rust=0.0, var=0.06),
@@ -460,73 +466,102 @@ def rust_patch(t, x0, x1, y0, y1, z, side=1, tag='rustp'):
         t.box((x0, y0, z - 0.05), (x1, y1, z), 'rust', tag)
 
 
-def a_steel_axe():
-    t = Tool('narz_steel_axe')
-    handle(t, 13.0, 'steel_d', wrap=('tape', 'tape_g'), wrap_to=4.6, cap='steel', taper=0.0)
-    t.box((7.3, 8.8, 7.3), (8.7, 9.6, 8.7), 'tape', 'tape')
-    # resor: kilka warstw o różnej długości (jak w prawdziwym resorze piórowym)
-    t.box((8.5, 9.5, 7.7), (13.0, 14.5, 7.9), 'leaf', 'leaf1')
-    t.box((8.5, 9.7, 7.9), (12.4, 14.3, 8.1), 'leaf', 'leaf2')
-    t.box((8.5, 9.9, 8.1), (11.8, 14.1, 8.3), 'leaf', 'leaf3')
-    t.box((13.0, 9.0, 7.8), (13.6, 15.0, 8.2), 'edge', 'edge')
-    t.box((13.6, 9.6, 7.88), (13.9, 14.4, 8.12), 'edge', 'edge')
-    t.box((12.6, 9.0, 7.95), (13.0, 9.5, 8.05), 'edge', 'nick')
-    t.box((6.6, 10.5, 7.4), (8.5, 13.5, 8.6), 'steel', 'poll')
-    t.box((6.3, 11.0, 7.55), (6.6, 13.0, 8.45), 'steel_d', 'poll')
-    t.box((7.1, 12.9, 7.3), (8.7, 13.8, 8.7), 'steel_d', 'clamp')
-    t.box((7.1, 9.6, 7.3), (8.7, 10.5, 8.7), 'steel_d', 'clamp')
-    for y in (11.0, 12.9):
-        t.box((9.2, y, 7.5), (9.8, y + 0.6, 8.5), 'brass', 'rivet')
-        t.box((9.3, y + 0.1, 8.5), (9.7, y + 0.5, 8.62), 'brass', 'rivet')
-        t.box((9.3, y + 0.1, 7.38), (9.7, y + 0.5, 7.5), 'brass', 'rivet')
-    for x in (10.6, 11.6, 12.4):                                    # żebrowanie / ślady kucia na resorze
-        t.box((x, 10.4, 7.62), (x + 0.3, 13.6, 7.7), 'steel_d', 'dent')
-    rust_patch(t, 9.4, 11.2, 13.0, 14.1, 8.3, 1)
-    rust_patch(t, 10.2, 12.2, 9.8, 10.8, 7.7, -1)
-    rust_patch(t, 7.5, 8.6, 5.5, 6.5, 8.52, 1, 'rustw')
-    return t
+def arc_pick(t, half=6.6, top=14.6, sag=2.3, h0=2.3, h1=0.75, z0=0.62, z1=0.3, step=0.55,
+             body='rail', crown='steel2_l', tip='edge', tipn=2, under=None):
+    """Kilof v2: gładki łuk z wąskich segmentów (krok ~0,5 px), grubość i szerokość zwężają się ku grotom.
+    Na grzbiecie jaśniejsza „główka” (profil szyny / korona), od spodu ciemniejsze żebro, groty z jasnej stali.
+    Czytelna sylwetka już w slocie 32 px: jasny łuk na ciemnym trzonku."""
+    n = int(math.ceil(half / step))
+    for i in range(n):
+        d0, d1 = i * step, min(half, (i + 1) * step)
+        dm = (d0 + d1) / 2
+        f = dm / half
+        yt = top - sag * f * f
+        hh = h0 + (h1 - h0) * f
+        hz = z0 + (z1 - z0) * f
+        is_tip = i >= n - tipn
+        for sx in (1, -1):
+            a, b = (8 + d0, 8 + d1) if sx > 0 else (8 - d1, 8 - d0)
+            if is_tip:
+                t.box((a, yt - hh * 0.8, 8 - hz), (b, yt, 8 + hz), tip, 'ptip')
+                continue
+            # środnik (węższy) + korona (szersza, jaśniejsza) + stopka od spodu
+            t.box((a, yt - hh + 0.35, 8 - hz * 0.62), (b, yt - 0.42, 8 + hz * 0.62), body, 'pweb')
+            t.box((a, yt - 0.42, 8 - hz), (b, yt, 8 + hz), crown, 'pcrown')
+            t.box((a, yt - hh, 8 - hz * 0.85), (b, yt - hh + 0.35, 8 + hz * 0.85), under or body, 'pfoot')
 
 
 def a_steel_pickaxe():
+    """Kilof z odcinka szyny: profil szyny (korona, środnik, stopka) wygięty w łuk, naostrzone końce,
+    osadzony na klinie i spięty mosiężną opaską. Rdza tylko w zagłębieniach środnika, nie w kropki."""
     t = Tool('narz_steel_pickaxe')
-    handle(t, 12.2, 'w_old', wrap=('leather', 'leather_d'), wrap_to=4.4)
-    pick_head(t, 'rail', 'steel', rib='steel_d', under='steel_d')
-    t.box((7.15, 11.6, 7.1), (8.85, 12.2, 8.9), 'brass', 'collar')
-    t.box((7.15, 14.6, 7.1), (8.85, 15.1, 8.9), 'steel_d', 'cap')
-    t.box((6.8, 12.2, 7.28), (9.2, 12.5, 8.72), 'steel_d', 'strap')
-    for x in (5.0, 6.4, 9.6, 11.0):                                 # otwory po śrubach
-        t.box((x, 13.0, 7.37), (x + 0.45, 13.5, 7.42), 'black', 'hole')
-        t.box((x, 13.0, 8.58), (x + 0.45, 13.5, 8.63), 'black', 'hole')
-    for x in (4.6, 9.4, 11.4):
-        rust_patch(t, x, x + 1.2, 12.5, 13.6, 8.52, 1)
-    rust_patch(t, 5.4, 7.2, 12.6, 13.6, 7.48, -1)
+    handle(t, 12.4, 'w_old', wrap=('leather_d', 'leather'), wrap_to=5.0)
+    arc_pick(t, body='rail2', crown='steel2_l', tip='edge', under='steel2_d')
+    # oko / tuleja i klin
+    t.box((7.2, 11.4, 7.15), (8.8, 15.0, 8.85), 'steel2_d', 'eye')
+    t.box((7.55, 15.0, 7.55), (8.45, 15.35, 8.45), 'w_old', 'wedge')
+    t.box((7.1, 11.0, 7.05), (8.9, 11.5, 8.95), 'brass', 'collar')
+    t.box((7.1, 13.7, 7.05), (8.9, 14.1, 8.95), 'steel2', 'band')
+    for z, sd in ((7.15, -1), (8.85, 1)):                            # dwie śruby przez tuleję
+        t.box((7.75, 12.3, z if sd > 0 else z - 0.12), (8.25, 12.8, z + 0.12 if sd > 0 else z), 'brass', 'bolt')
+    # jasne fazki na grotach (szlif)
     for sx in (1, -1):
-        a = 13.9 if sx > 0 else 16 - 14.3
-        t.box((a, 11.0, 7.88), (a + 0.4, 11.7, 8.12), 'edge', 'edge')
+        a = 14.1 if sx > 0 else 16 - 14.6
+        t.box((a, 11.65, 7.9), (a + 0.5, 12.1, 8.1), 'edge_b', 'bevel')
+    return t
+
+
+def a_steel_axe():
+    """Siekiera z pióra resoru: rozszerzające się ku ostrzu pióro (klin), trzy warstwy resoru widoczne z boku,
+    jasna szlifowana fazka na całej krawędzi, obuch-młotek z tyłu. Stalowy trzonek z rury w taśmie."""
+    t = Tool('narz_steel_axe')
+    handle(t, 13.4, 'steel2_d', wrap=('tape', 'tape_g'), wrap_to=5.0, cap='steel2', taper=0.0)
+    # pióro: kolumny od oka do ostrza, każda wyższa (broda w dół i róg w górę)
+    cols = [(8.7, 9.6, 10.6, 13.6), (9.6, 10.5, 10.3, 13.9), (10.5, 11.4, 9.9, 14.3), (11.4, 12.2, 9.4, 14.7),
+            (12.2, 12.9, 8.9, 15.1), (12.9, 13.5, 8.5, 15.4)]
+    for i, (x0, x1, y0, y1) in enumerate(cols):
+        hz = 0.42 - 0.045 * i
+        t.box((x0, y0, 8 - hz), (x1, y1, 8 + hz), 'leaf2', 'blade')
+        if i < 4:                                                    # warstwy resoru (coraz krótsze)
+            t.box((x0, y0 + 0.5, 8 + hz), (x1, y1 - 0.5, 8 + hz + 0.12), 'leaf2', 'leafL')
+            t.box((x0, y0 + 0.5, 8 - hz - 0.12), (x1, y1 - 0.5, 8 - hz), 'leaf2', 'leafL')
+    # szlifowana krawędź: fazka i ostrze
+    t.box((13.5, 8.6, 7.78), (14.1, 15.3, 8.22), 'edge', 'edge')
+    t.box((14.1, 9.0, 7.9), (14.45, 14.9, 8.1), 'edge_b', 'edge')
+    t.box((13.4, 8.3, 7.85), (13.9, 8.6, 8.15), 'edge', 'horn')
+    t.box((13.4, 15.4, 7.85), (13.9, 15.7, 8.15), 'edge', 'horn')
+    # oko i obuch
+    t.box((7.15, 10.2, 7.25), (8.85, 14.2, 8.75), 'steel2', 'eye')
+    t.box((5.6, 10.8, 7.35), (7.15, 13.6, 8.65), 'steel2_d', 'poll')
+    t.box((5.2, 11.1, 7.5), (5.6, 13.3, 8.5), 'steel2_l', 'pollface')
+    t.box((7.1, 14.2, 7.4), (8.9, 14.6, 8.6), 'steel2_d', 'wedge')
+    for y in (11.0, 12.9):                                           # nity przez resor
+        for z, sd in ((8.42, 1), (7.58, -1)):
+            zz = (z, z + 0.14) if sd > 0 else (z - 0.14, z)
+            t.box((9.4, y, zz[0]), (9.95, y + 0.55, zz[1]), 'brass', 'rivet')
     return t
 
 
 def a_steel_shovel():
+    """Saperka: łyżka w oliwkowej farbie z wytartym, jasnym brzegiem i grotem, przetłoczenie na środku,
+    tulejka z dwoma nitami. Ostry, trójkątny czubek czyta się w slocie jako łopata, nie łopatka-kafelek."""
     t = Tool('narz_steel_shovel')
-    handle(t, 9.8, 'w_old', wrap=('leather', 'leather_d'), wrap_to=3.6)
-    t.box((7.3, 9.2, 7.3), (8.7, 10.7, 8.7), 'paint_olive', 'socket')
-    t.box((7.1, 10.2, 7.1), (8.9, 10.8, 8.9), 'steel', 'ferrule')
-    rows = [(10.6, 11.8, 1.0), (11.8, 13.0, 1.7), (13.0, 14.2, 2.1), (14.2, 15.4, 2.2), (15.4, 16.2, 2.1),
-            (16.2, 16.8, 1.5), (16.8, 17.1, 0.8)]
+    handle(t, 9.8, 'w_old', wrap=('leather_d', 'leather'), wrap_to=4.0)
+    t.box((7.25, 9.0, 7.25), (8.75, 11.0, 8.75), 'paint_olive', 'socket')
+    t.box((7.1, 10.6, 7.1), (8.9, 11.1, 8.9), 'steel2', 'ferrule')
+    rows = [(10.9, 11.6, 1.2), (11.6, 12.4, 1.9), (12.4, 13.4, 2.3), (13.4, 14.4, 2.4), (14.4, 15.2, 2.3),
+            (15.2, 15.8, 1.9), (15.8, 16.3, 1.35), (16.3, 16.7, 0.8), (16.7, 17.0, 0.35)]
     for i, (y0, y1, hw) in enumerate(rows):
-        last = i == len(rows) - 1
-        t.box((8 - hw, y0, 7.72), (8 + hw, y1, 8.28), 'edge' if last else 'paint_olive', 'plate')
-        if 1 <= i <= len(rows) - 2:
-            t.box((8 - hw - 0.15, y0 + 0.05, 7.76), (8 - hw, y1 - 0.05, 8.45), 'steel_l', 'rimL')
-            t.box((8 + hw, y0 + 0.05, 7.76), (8 + hw + 0.15, y1 - 0.05, 8.45), 'steel_l', 'rimR')
-    t.box((7.55, 11.2, 7.5), (8.45, 15.6, 7.72), 'paint_olive', 'rib')
-    t.box((7.55, 11.2, 8.28), (8.45, 15.6, 8.5), 'paint_olive', 'rib')
-    for x, y in ((6.2, 12.0), (9.8, 12.0)):
-        t.box((x - 0.2, y - 0.2, 8.28), (x + 0.2, y + 0.2, 8.4), 'steel_l', 'rivet')
-        t.box((x - 0.2, y - 0.2, 7.6), (x + 0.2, y + 0.2, 7.72), 'steel_l', 'rivet')
-    rust_patch(t, 5.8, 7.4, 12.2, 13.4, 8.28, 1)
-    rust_patch(t, 8.6, 10.4, 13.6, 15.2, 7.72, -1)
-    rust_patch(t, 8.8, 10.2, 11.4, 12.4, 8.28, 1)
+        tip = i >= len(rows) - 3
+        t.box((8 - hw, y0, 7.74), (8 + hw, y1, 8.26), 'edge' if tip else 'paint_olive', 'plate')
+        if not tip and i >= 1:                                       # wytarte, jasne brzegi łyżki
+            t.box((8 - hw - 0.18, y0, 7.78), (8 - hw, y1, 8.4), 'edge', 'rimL')
+            t.box((8 + hw, y0, 7.78), (8 + hw + 0.18, y1, 8.4), 'edge', 'rimR')
+    t.box((7.6, 11.2, 7.56), (8.4, 15.4, 7.74), 'paint_olive', 'rib')
+    t.box((7.6, 11.2, 8.26), (8.4, 15.4, 8.44), 'paint_olive', 'rib')
+    for x in (6.4, 9.6):
+        t.box((x - 0.22, 11.9, 8.26), (x + 0.22, 12.35, 8.38), 'steel2_l', 'rivet')
+        t.box((x - 0.22, 11.9, 7.62), (x + 0.22, 12.35, 7.74), 'steel2_l', 'rivet')
     return t
 
 
