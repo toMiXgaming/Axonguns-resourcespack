@@ -78,10 +78,6 @@ Z założonym celownikiem (kolimator, holo, luneta) broń ma wariant bez muszki 
 
 Przedmiot w pierwszej osobie ma stały FOV 70, więc nakładka zajmuje zawsze to samo miejsce, a przybliżenie robi plugin. Podgląd: `podglady/celowniki.png`, `podglady/dodatki-nowe.png`.
 
-## Łuk, wędka i nożyce (warsztat)
-
-Trzy przedmioty vanilla z warsztatu mają autorskie modele 3D w stylu narzędzi: łuk z gałęzi z owiniętym majdanem (4 stany naciągu, przy naciągu widać strzałę), wędka z bambusa z kołowrotkiem z puszki (z żyłką i spławikiem, a po zarzuceniu bez) i nożyce z dwóch płaskowników skręconych śrubą. Zastępują vanilla `models/item/bow*.json`, `fishing_rod*.json` i `shears.json`, więc działają u wszystkich bez zmian w pluginach; `display` jest jak w vanilla. Generator: `zrodla/gen_warsztat_vanilla.py`, `build_pack.py` dodaje je przy pełnej przebudowie.
-
 ## Stopnie zużycia broni
 
 Każda bazowa broń (bez skinów premium) ma cztery wyglądy zależne od stanu z AxonItems (`axonitems:condition` / `max_condition`): powyżej 75% jak nowa, potem rysy i brud, plamy rdzy i wytarty lakier, a poniżej 25% rdzawe płaty, goła stal i wyblakłe drewno. `gen.py` zapisuje tekstury `build/<broń>_z1..z3.png` (stopień 0 to zwykła tekstura), a `gen_axonguns.py` wybiera je w `axon:bron` przez `range_dispatch` na drugim floacie `custom_model_data` (warianty `axon:bron/<wariant>/<broń>_zN`). AxonGuns wpisuje ten float przy wyjęciu broni (`GunItems.wearLevel`), więc wygląd zmienia się po schowaniu i ponownym wyjęciu. Bez drugiego floata broń wygląda jak nowa. Dopisanie do gotowych zipów: `zrodla/dodaj_zuzycie.py`.
