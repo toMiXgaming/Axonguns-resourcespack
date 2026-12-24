@@ -36,6 +36,11 @@ uniform int worldDay;
 uniform ivec2 eyeBrightnessSmooth;
 uniform bool is_hurt;
 uniform bool hasSkylight;
+uniform bool is_burning;
+uniform float temperature;       // biom gracza (Iris)
+uniform int biome_precipitation; // 0 brak, 1 deszcz, 2 śnieg
+uniform vec4 lightningBoltPosition;
+uniform float axonWetLens;       // 1 pod wodą, po wyjściu powoli spada (krople na ekranie)
 
 // Własne uniformy z shaders.properties
 uniform bool axonOpen;     // pełne okno AXON otwarte (pora dnia w oknie sygnału AxonMap/AxonOverlay)

@@ -21,6 +21,8 @@ Profil AXON (efekty specjalne, wydajność zbliżona do Ultra):
 - cienie chmur na ziemi, światło w chmurach (cień własny, srebrne brzegi), zorza w niektóre pogodne noce,
   spadające gwiazdy, tęcza po deszczu, różowy pas zmierzchu i halo księżyca,
 - lepsza woda: głębia i kolor, piana przy brzegu, załamanie, iskry słońca; liście świecą pod słońce, pochodnie migoczą,
+- cząsteczki 3D w powietrzu (kurz z wiatrem, świetliki, żar w Netherze i na pustyni, lodowy pył, zawiesina pod wodą),
+  krople na ekranie w deszczu i po wyjściu z wody, drgające gorące powietrze, błysk pioruna, ogień/szron/fale na ekranie,
 - cienie 3072 / 160 bloków z 16 próbkami, SSAO i odbicia na poziomie High, żeby zmieścić się w budżecie Ultra.
 
 Optymalizacje (wszystkie profile): mgła liczy kolor nieba bez chmur i pomija piksele bez mgły, miękkie cienie

@@ -75,3 +75,8 @@ const bool shadowHardwareFiltering = true;
 //#define WATER_PLUS
 //#define LEAF_GLOW
 //#define TORCH_FLICKER
+//#define AMBIENT_PARTICLES
+//#define RAIN_DROPS
+//#define HEAT_HAZE
+#define LIGHTNING_FLASH
+#define STATUS_FX
