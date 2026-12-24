@@ -69,6 +69,18 @@ def port(name, stage):
     return text
 
 
+def lib(names, globs):
+    """Biblioteki GLSL paczki (bez uniformów) jako jeden plik; globs: zmienne, które w vanilli są varyingami."""
+    seen = set(names)
+    body = '\n'.join(inline(n, seen) for n in names)
+    body = '\n'.join(l for l in body.split('\n') if not re.match(r'\s*uniform\s', l))
+    return ('// Wygenerowane przez buduj_axon_shaders.py z ' + ', '.join(names) + ' paczki AXON. Nie edytuj ręcznie.\n'
+            + globs + body + '\n')
+
+
+GS_GLOBS = 'vec4 axonGsA;\nvec4 axonGsB;\nvec2 axonGsP;\n'
+
+
 HEAD_V = '''// Wygenerowane przez buduj_axon_shaders.py z rendertype_text.vsh paczki AXON. Nie edytuj ręcznie.
 uniform sampler2D gtexture;
 uniform sampler2D lightmap;
@@ -100,6 +112,15 @@ void main() {
     GameTime = float(worldTime) / 24000.0;
     ScreenSize = vec2(viewWidth, viewHeight);
     axon_std_pos = ProjMat * ModelViewMat * vec4(Position, 1.0);
+    if (axonGsItem(gl_ProjectionMatrix)) {
+        // ikonka przedmiotu (warsztat, panel, akcesoria), broń albo linia okna AXON (ItemDisplay w oku gracza)
+        axonCC.w = axonGsA.x > 0.5 ? 3.0 : 2.0;
+        texCoord0 = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
+        axonSpriteA[0] = axonGsA;
+        axonSpriteB[0] = axonGsB;
+        axonHudLocal = axonGsP;
+        return;
+    }
     axon_vanilla_main();
     bool owned = axonMap == 1 || axonHud != 0 || axonMiniA.z > 0.5 || gl_Position != axon_std_pos;
     if (owned) {
@@ -107,7 +128,7 @@ void main() {
         return;
     }
     // Zwykła przezroczysta encja: dane cieniowania jadą w nieużywanych tu zmiennych AXON (limit varyingów).
-    gl_Position = axonOpen ? vec4(2.0, 2.0, 2.0, 1.0) : ax_pos;
+    gl_Position = (axonOpen && length(ax_vp.xyz) > AX_UI_RANGE) ? vec4(2.0, 2.0, 2.0, 1.0) : ax_pos;   // ikonki okna zostają
     axonCC.w = 0.0;
     texCoord0 = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     axonSm = ax_vp.xyz;
@@ -140,6 +161,22 @@ void main() {
     ScreenSize = vec2(viewWidth, viewHeight);
     outColor = vec4(0.0);
     outAxon = vec4(0.0);
+    if (axonCC.w > 2.5) {
+        // linia menu akcesoriów AxonGuns
+        axonGsA = axonSpriteA[0];
+        axonGsB = axonSpriteB[0];
+        axonGsP = axonHudLocal;
+        outAxon = axonGsLink();
+        if (outAxon.a < 0.004) discard;
+        return;
+    }
+    if (axonCC.w > 1.5) {
+        // ikonka przedmiotu okna AXON: kolor i światło jak w paczce
+        vec4 ic = texture(gtexture, texCoord0) * vertexColor;
+        if (ic.a < 0.1) discard;
+        outAxon = ic;
+        return;
+    }
     if (axonCC.w > 0.5) {
         axon_vanilla_main();
         outAxon = fragColor;
@@ -150,6 +187,11 @@ void main() {
     if (!(albedo.a > 0.1)) discard;
     vec3 lin = pow(albedo.rgb, vec3(2.2));
     lin = mix(lin, pow(entityColor.rgb, vec3(2.2)), entityColor.a);
+    if (axonOpen) {
+        // pełne okno AXON: przezroczysta ikonka przedmiotu na warstwie okna
+        outAxon = vec4(ax_uiItemShade(albedo.rgb, normalize(axonSpriteA[0].xyz)), albedo.a);
+        return;
+    }
     vec3 n = normalize(axonSpriteA[0].xyz);
     if (!gl_FrontFacing) n = -n;
     float sunVis;
@@ -163,9 +205,13 @@ def main():
     sh = os.path.join(SRC, 'shaders')
     os.makedirs(os.path.join(sh, 'lib', 'axon'), exist_ok=True)
     with open(os.path.join(sh, 'lib', 'axon', 'text_v.glsl'), 'w', encoding='utf-8') as f:
-        f.write(HEAD_V + port('rendertype_text.vsh', 'v') + MAIN_V)
+        f.write(HEAD_V + port('rendertype_text.vsh', 'v') + '\n#include "/lib/axon/gs_v.glsl"\n' + MAIN_V)
     with open(os.path.join(sh, 'lib', 'axon', 'text_f.glsl'), 'w', encoding='utf-8') as f:
-        f.write(HEAD_F + port('rendertype_text.fsh', 'f') + MAIN_F)
+        f.write(HEAD_F + port('rendertype_text.fsh', 'f') + '\n#include "/lib/axon/gs_f.glsl"\n' + MAIN_F)
+    with open(os.path.join(sh, 'lib', 'axon', 'gs_v.glsl'), 'w', encoding='utf-8') as f:
+        f.write(lib(['axon_gs.glsl', 'axon_gs_item.glsl'], GS_GLOBS))
+    with open(os.path.join(sh, 'lib', 'axon', 'gs_f.glsl'), 'w', encoding='utf-8') as f:
+        f.write(lib(['axon_gs.glsl', 'axon_gs_link.glsl'], GS_GLOBS))
     with open(os.path.join(sh, 'gbuffers_entities_translucent.vsh'), 'w', encoding='utf-8') as f:
         f.write('#version 330 compatibility\n// AXON Shaders: przezroczyste encje + napisy, mapy i okna paczki AXON\n'
                 '#include "/lib/settings.glsl"\n#include "/lib/common.glsl"\n#include "/lib/axon/text_v.glsl"\n')

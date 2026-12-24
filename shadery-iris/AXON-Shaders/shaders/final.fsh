@@ -49,15 +49,88 @@ void main() {
         return;
     }
 
-    vec3 col = texture(colortex0, uv).rgb;
     float dayF = ax_dayFactor();
+    vec2 suv = uv;
+    float dropRim = 0.0;
+    float dropSpec = 0.0;
+#ifdef HEAT_HAZE
+    {
+        // drgające powietrze: pustynia i sawanna w dzień, Nether zawsze, mocno gdy gracz się pali
+        float heat = hasSkylight ? smoothstep(1.0, 1.7, temperature) * dayF * (1.0 - rainStrength) * 0.8
+                                 : smoothstep(1.6, 2.0, temperature);
+        float dz = texture(depthtex1, uv).r;
+        vec4 hv = gbufferProjectionInverse * vec4(vec3(uv, dz) * 2.0 - 1.0, 1.0);
+        float distF = smoothstep(8.0, 48.0, length(hv.xyz / hv.w)) * smoothstep(0.75, 0.35, uv.y);
+        float burn = is_burning ? 1.0 : 0.0;
+        float k = heat * distF + burn * smoothstep(0.55, 0.0, uv.y) * 1.6;
+        if (k > 0.001) {
+            float t = frameTimeCounter;
+            vec2 q = uv * vec2(viewWidth / viewHeight, 1.0);
+            vec2 o = vec2(ax_noise(q * vec2(28.0, 14.0) + vec2(0.0, -t * 2.6)), ax_noise(q * vec2(22.0, 11.0) + vec2(9.1, -t * 2.1))) - 0.5;
+            suv += o * 0.0045 * k;
+        }
+    }
+#endif
+#ifdef STATUS_FX
+    if (isEyeInWater == 1) {
+        // pod wodą obraz lekko faluje
+        float t = frameTimeCounter;
+        suv += vec2(sin(uv.y * 22.0 + t * 1.9), cos(uv.x * 18.0 + t * 1.6)) * 0.0016;
+    }
+#endif
+#ifdef RAIN_DROPS
+    {
+        // krople na obiektywie: w deszczu pod gołym niebem i chwilę po wyjściu z wody (spływają w dół)
+        float eyeSkyD = smoothstep(0.75, 0.95, eyeBrightnessSmooth.y / 240.0);
+        float rainK = rainStrength * eyeSkyD * (isEyeInWater == 0 ? 1.0 : 0.0) * (biome_precipitation == 1 ? 1.0 : 0.0);
+        float wetK = isEyeInWater == 0 ? axonWetLens : 0.0;
+        if (rainK + wetK > 0.01) {
+            float asp = viewWidth / viewHeight;
+            vec2 off = vec2(0.0);
+            for (int layer = 0; layer < 2; layer++) {
+                float sc = layer == 0 ? 9.0 : 15.0;
+                vec2 g = vec2(uv.x * asp, uv.y) * sc;
+                // po wodzie krople zjeżdżają
+                g.y += frameTimeCounter * (0.35 + 0.3 * float(layer)) * wetK;
+                vec2 cell = floor(g);
+                vec2 f = fract(g) - 0.5;
+                float h = ax_hash12(cell + float(layer) * 37.0);
+                float life = fract(frameTimeCounter * (0.10 + 0.15 * h) + h * 7.0);   // kropla pojawia się i znika
+                float show = step(0.45, h) * smoothstep(0.0, 0.05, life) * smoothstep(1.0, 0.6, life);
+                vec2 c = (vec2(ax_hash12(cell + 3.1), ax_hash12(cell + 8.7)) - 0.5) * 0.5;
+                float r = (0.12 + 0.16 * ax_hash12(cell + 5.5)) * (layer == 0 ? 1.0 : 0.7);
+                vec2 d = (f - c) * vec2(1.0, 1.0 + 0.4 * wetK);
+                float dl = length(d);
+                float m = smoothstep(r, r * 0.8, dl) * show * max(rainK, wetK);
+                off += d / r * m * 0.022 * (layer == 0 ? 1.0 : 0.6);
+                dropRim = max(dropRim, smoothstep(0.55, 1.0, dl / r) * m);
+                dropSpec = max(dropSpec, smoothstep(0.30, 0.0, length(d / r - vec2(-0.3, 0.35))) * m);
+            }
+            suv -= off;   // kropla jak soczewka: odwraca i powiększa kawałek obrazu
+        }
+    }
+#endif
+    suv = clamp(suv, vec2(0.001), vec2(0.999));
+    vec3 col = texture(colortex0, suv).rgb;
+#ifdef RAIN_DROPS
+    // ciemniejszy brzeg kropli i mały odblask u góry
+    col = col * (1.0 - dropRim * 0.30) + (ax_skyAmbient() + ax_lightColor() * 0.3) * dropSpec * 0.6;
+#endif
+#ifdef CHROMATIC_ABERRATION
+    {
+        // stary obiektyw: kolory lekko rozjeżdżają się przy brzegach
+        vec2 off = (uv - 0.5) * 0.0028 * NOSTALGIA * length(uv - 0.5) * 2.0;
+        col.r = texture(colortex0, suv + off).r;
+        col.b = texture(colortex0, suv - off).b;
+    }
+#endif
     if (SHARPEN > 0.0) {
         // wyostrzenie zależne od kontrastu (jak CAS): mniej rozmyte tekstury w oddali
         vec2 tx = 1.0 / vec2(viewWidth, viewHeight);
-        vec3 a = texture(colortex0, uv + vec2(tx.x, 0.0)).rgb;
-        vec3 b = texture(colortex0, uv - vec2(tx.x, 0.0)).rgb;
-        vec3 c = texture(colortex0, uv + vec2(0.0, tx.y)).rgb;
-        vec3 d = texture(colortex0, uv - vec2(0.0, tx.y)).rgb;
+        vec3 a = texture(colortex0, suv + vec2(tx.x, 0.0)).rgb;
+        vec3 b = texture(colortex0, suv - vec2(tx.x, 0.0)).rgb;
+        vec3 c = texture(colortex0, suv + vec2(0.0, tx.y)).rgb;
+        vec3 d = texture(colortex0, suv - vec2(0.0, tx.y)).rgb;
         vec3 mn = min(min(min(a, b), min(c, d)), col);
         vec3 mx = max(max(max(a, b), max(c, d)), col);
         vec3 amp = sqrt(clamp(min(mn, 2.0 - mx) / max(mx, 1e-4), 0.0, 1.0));
@@ -89,21 +162,24 @@ void main() {
     bl /= wsum;
     float bt = smoothstep(0.6, 4.0, ax_luma(bl));
     col += bl * (0.04 + 0.20 * bt) * BLOOM_STRENGTH;
+    // halacja kliszy: ciepła, pomarańczowa poświata wokół jasnych miejsc
+    col += bl * vec3(1.0, 0.48, 0.22) * smoothstep(0.3, 2.5, ax_luma(bl)) * 0.10 * NOSTALGIA;
 #endif
 
 #ifdef LENS_FLARE
     if (hasSkylight && isEyeInWater == 0) {
         vec3 sunP = sunPosition;
         vec4 sc = gbufferProjection * vec4(sunP, 1.0);
-        if (sc.w > 0.0) {
+        float sunH = ax_sunDirWorld().y;
+        if (sc.w > 0.0 && sunH > -0.02 && rainStrength < 0.999) {
             vec2 ss = sc.xy / sc.w * 0.5 + 0.5;
             float vis = 0.0;
-            for (int x = -2; x <= 2; x++) for (int y = -2; y <= 2; y++) {
-                vec2 q = ss + vec2(x, y) * 0.006 * vec2(viewHeight / viewWidth, 1.0);
+            // 9 próbek zamiast 25 (liczone w każdym pikselu ekranu)
+            for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) {
+                vec2 q = ss + vec2(x, y) * 0.010 * vec2(viewHeight / viewWidth, 1.0);
                 if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0) vis += texture(depthtex1, q).r >= 1.0 ? 1.0 : 0.0;
             }
-            vis /= 25.0;
-            float sunH = ax_sunDirWorld().y;
+            vis /= 9.0;
             vis *= smoothstep(-0.02, 0.06, sunH) * (1.0 - rainStrength);
             if (vis > 0.0) {
                 float asp = viewWidth / viewHeight;
@@ -114,6 +190,15 @@ void main() {
                 col += ax_flare(p, s) * tint * vis * edge * FLARE_STRENGTH * 2.5;
             }
         }
+    }
+#endif
+
+#ifdef LIGHTNING_FLASH
+    if (lightningBoltPosition.w > 0.5 && hasSkylight) {
+        // błysk pioruna: krótkie, migoczące rozświetlenie całego świata
+        float fl = 0.6 + 0.4 * step(0.5, fract(frameTimeCounter * 9.0));
+        float eyeSkyL = eyeBrightnessSmooth.y / 240.0;
+        col = col * (1.0 + 2.2 * fl * eyeSkyL) + vec3(0.05, 0.055, 0.075) * fl * eyeSkyL;
     }
 #endif
 
@@ -133,6 +218,29 @@ void main() {
     col = mix(vec3(l), col, SATURATION * 1.02);
     col = col * 0.97 + vec3(0.020, 0.016, 0.012) * WARM_GRADE;
     col = mix(col, col * vec3(1.08, 0.80, 0.76), ax_raid() * 0.45);
+
+    // ---- nostalgia: wyblakła, ciepła klisza
+    if (NOSTALGIA > 0.0) {
+        float N = NOSTALGIA;
+        float lum = ax_luma(col);
+        // łagodniejszy kontrast i uniesione czernie (stare zdjęcie)
+        col = mix(col, 0.5 + (col - 0.5) * 0.88, 0.5 * N);
+        col = col * (1.0 - 0.07 * N) + vec3(0.060, 0.045, 0.030) * N;
+        // ciepłe cienie (brąz), kremowe światła, mniej nasycona zieleń i błękit
+        vec3 shadowT = vec3(1.05, 0.97, 0.86);
+        vec3 lightT = vec3(1.06, 1.01, 0.88);
+        col *= mix(mix(vec3(1.0), shadowT, N * 0.6), mix(vec3(1.0), lightT, N * 0.6), smoothstep(0.2, 0.8, lum));
+        float l2 = ax_luma(col);
+        float greenBlue = clamp((col.g + col.b) * 0.5 - col.r, 0.0, 1.0);
+        col = mix(col, vec3(l2), clamp(greenBlue * 0.9 + 0.08, 0.0, 1.0) * 0.45 * N);
+#ifdef LIGHT_LEAKS
+        // prześwit światła na kliszy: miękka, wolno płynąca pomarańczowa plama w rogu
+        float t = frameTimeCounter * 0.05;
+        vec2 lp = vec2(-0.15 + 0.08 * sin(t), 1.10 + 0.06 * cos(t * 0.7));
+        float leak = exp(-length((uv - lp) * vec2(1.4, 1.0)) * 3.2);
+        col += vec3(1.0, 0.45, 0.15) * leak * 0.22 * N * mix(0.5, 1.0, dayF);
+#endif
+    }
 
 #ifdef LOW_HP_EFFECT
     // mało życia: wyblakły obraz i pulsujące, czerwone brzegi
@@ -154,12 +262,34 @@ void main() {
     }
 #endif
 
+#ifdef STATUS_FX
+    if (is_burning) {
+        // płonący gracz: pomarańczowy żar od dołu ekranu
+        float t = frameTimeCounter;
+        float fl = ax_fbm(vec2(uv.x * 6.0, uv.y * 3.0 - t * 1.8), 3);
+        float e = smoothstep(0.45, 0.0, uv.y - (fl - 0.5) * 0.25) * 0.55 + smoothstep(0.35, 0.8, length(uv - 0.5)) * 0.35;
+        col = mix(col, vec3(1.0, 0.42, 0.08), clamp(e, 0.0, 0.7) * 0.55);
+    }
+    if (isEyeInWater == 3) {
+        // proszkowy śnieg: szron od brzegów ekranu
+        float fr = ax_fbm(uv * vec2(9.0, 6.0), 4);
+        float e = smoothstep(0.30, 0.75, length((uv - 0.5) * vec2(1.2, 1.0)) + (fr - 0.5) * 0.35);
+        col = mix(col, vec3(0.80, 0.90, 1.0), e * 0.8);
+    }
+#endif
+
 #ifdef VIGNETTE
     float v = length((uv - 0.5) * vec2(1.0, 0.9));
-    col *= 1.0 - smoothstep(0.35, 0.85, v) * VIGNETTE_STRENGTH;
+    // ciepła winieta: brzegi ciemnieją, niebieski najbardziej
+    col *= max(1.0 - vec3(1.0, 1.0 + 0.10 * NOSTALGIA, 1.0 + 0.25 * NOSTALGIA) * smoothstep(0.35, 0.85, v) * VIGNETTE_STRENGTH, 0.0);
 #endif
 #ifdef FILM_GRAIN
-    col += (ax_hash12(gl_FragCoord.xy + float(frameCounter % 97) * 13.7) - 0.5) * 0.022;
+    {
+        // ziarno kliszy: grubsze, mocniejsze w ciemnych miejscach
+        vec2 gp = floor(gl_FragCoord.xy / (1.0 + NOSTALGIA * 0.6));
+        float g = ax_hash12(gp + float(frameCounter % 97) * 13.7) - 0.5;
+        col += g * (0.022 + 0.02 * NOSTALGIA) * (1.2 - ax_luma(col) * 0.6);
+    }
 #endif
     col += (ax_hash12(gl_FragCoord.xy * 1.37) - 0.5) / 255.0;   // dithering
 

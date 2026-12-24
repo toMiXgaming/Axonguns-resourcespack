@@ -14,13 +14,26 @@ in vec4 glcolor;
 in vec3 viewPos;
 in vec3 normalView;
 flat in int blockId;
+#ifdef G_ENTITIES
+flat in vec4 axGsA;
+flat in vec4 axGsB;
+in vec2 axGsP;
+flat in int axGsMode;
+float GameTime;
+#include "/lib/axon/gs_f.glsl"
+#endif
 
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outData;
 layout(location = 2) out vec4 outLight;   // lightmap (blok, niebo) do composite
+#ifdef G_ENTITIES
+layout(location = 3) out vec4 outAxon;    // ikonki przedmiotów w pełnym oknie AXON
+#endif
 
 #if defined G_WEATHER || defined G_GLINT || defined G_DAMAGE || defined G_BASIC || defined G_TEXTURED || defined G_EMISSIVE
 /* RENDERTARGETS: 0 */
+#elif defined G_ENTITIES
+/* RENDERTARGETS: 0,1,2,7 */
 #else
 /* RENDERTARGETS: 0,1,2 */
 #endif
@@ -54,6 +67,26 @@ void main() {
     discard;
 #else
 
+#ifdef G_ENTITIES
+    if (axGsMode != 0) {
+        // okno AXON: ikonka/broń (kolor i światło z paczki) albo linia menu akcesoriów
+        outColor = vec4(0.0);
+        outData = vec4(0.0);
+        outLight = vec4(0.0);
+        if (axGsMode == 2) {
+            GameTime = float(worldTime) / 24000.0;
+            axonGsA = axGsA;
+            axonGsB = axGsB;
+            axonGsP = axGsP;
+            outAxon = axonGsLink();
+            if (outAxon.a < 0.004) discard;
+            return;
+        }
+        outAxon = texture(gtexture, texcoord) * glcolor;
+        if (outAxon.a < 0.1) discard;
+        return;
+    }
+#endif
 #ifdef G_BASIC
     vec4 albedo = glcolor;
 #else
@@ -78,6 +111,15 @@ void main() {
     vec3 lin = pow(albedo.rgb, vec3(2.2));
 #ifdef G_ENTITIES
     lin = mix(lin, pow(entityColor.rgb, vec3(2.2)), entityColor.a);
+    outAxon = vec4(0.0);
+    if (axonOpen) {
+        // pełne okno AXON: ikonka przedmiotu idzie na warstwę okna, świat jest zasłonięty
+        outColor = vec4(0.0);
+        outData = vec4(0.0);
+        outLight = vec4(0.0);
+        outAxon = vec4(ax_uiItemShade(albedo.rgb, normalize(normalView)), 1.0);
+        return;
+    }
 #endif
 
     vec3 n = normalize(normalView);

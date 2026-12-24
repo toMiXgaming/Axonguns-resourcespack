@@ -54,8 +54,29 @@ const bool shadowHardwareFiltering = true;
 #define WARM_GRADE 1.0 // [0.0 0.5 1.0 1.5]
 #define SHARPEN 0.3 // [0.0 0.15 0.3 0.5 0.7]
 #define NIGHT_TINT
+#define NOSTALGIA 1.0 // [0.0 0.5 0.75 1.0 1.25 1.5]
+#define LIGHT_LEAKS
+#define CHROMATIC_ABERRATION
 
 // --- Serwer AXON
 #define LOW_HP_EFFECT
 #define HURT_FLASH
 #define RAID_SKY 1 // [0 1 2]
+
+// --- Efekty specjalne (profil AXON)
+#define VOLUMETRIC_LIGHT 0 // [0 1 2]
+#define VL_STRENGTH 1.0 // [0.5 0.75 1.0 1.5 2.0]
+//#define CLOUD_SHADOWS
+//#define CLOUD_LIGHTING
+//#define AURORA
+//#define SHOOTING_STARS
+//#define RAINBOW
+//#define TWILIGHT_GLOW
+//#define WATER_PLUS
+//#define LEAF_GLOW
+//#define TORCH_FLICKER
+//#define AMBIENT_PARTICLES
+//#define RAIN_DROPS
+//#define HEAT_HAZE
+#define LIGHTNING_FLASH
+#define STATUS_FX

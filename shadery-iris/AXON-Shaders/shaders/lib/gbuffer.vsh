@@ -15,6 +15,22 @@ out vec3 viewPos;
 out vec3 normalView;
 flat out int blockId;
 
+#ifdef G_ENTITIES
+// ikonki, broń i linie okien AXON (ItemDisplay w oku gracza): logika paczki z axon_gs_item.glsl
+flat out vec4 axGsA;
+flat out vec4 axGsB;
+out vec2 axGsP;
+flat out int axGsMode;
+vec3 Position;
+vec4 Color;
+ivec2 UV2;
+vec3 Normal;
+float GameTime;
+vec4 vertexColor;
+#define ModelViewMat gl_ModelViewMatrix
+#include "/lib/axon/gs_v.glsl"
+#endif
+
 #if defined G_TERRAIN && (defined WAVING_PLANTS || defined WAVING_LEAVES)
 vec3 ax_wind(vec3 wp, float strength) {
     float t = frameTimeCounter * 1.6;
@@ -60,5 +76,28 @@ void main() {
 #if defined G_SKY || defined G_CLOUDS
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);   // niebo i chmury rysuje composite
 #endif
+#ifdef G_ENTITIES
+    axGsMode = 0;
+    axGsA = vec4(0.0);
+    axGsB = vec4(0.0);
+    axGsP = vec2(0.0);
+    Position = gl_Vertex.xyz;
+    Color = gl_Color;
+    UV2 = ivec2(gl_MultiTexCoord1.xy + 0.5);
+    Normal = gl_Normal;
+    GameTime = float(worldTime) / 24000.0;
+    vertexColor = gl_Color;
+    if (axonGsItem(gl_ProjectionMatrix)) {
+        axGsMode = axonGsA.x > 0.5 ? 2 : 1;
+        glcolor = vertexColor;
+        axGsA = axonGsA;
+        axGsB = axonGsB;
+        axGsP = axonGsP;
+        return;
+    }
+    // pełne okno AXON: przedmioty-ikonki stoją tuż przed kamerą, zostają (rysowane na warstwie okna)
+    if (axonOpen && length(vp.xyz) > AX_UI_RANGE) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#else
     if (axonOpen) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+#endif
 }
