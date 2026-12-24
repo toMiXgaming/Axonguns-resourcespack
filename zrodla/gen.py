@@ -287,6 +287,7 @@ MATS = {
 }
 
 
+WEAR_IMGS = None  # AXON v2: obrazy stopni zużycia 1..3 (ustawia build_model, gdy wear=True)
 EXTRA_KINDS = {}   # kind -> fn(m, G, side, el, seed): extra material painters (gen_narzedzia.py)
 
 
@@ -2816,6 +2817,44 @@ def pack(faces, density):
     return True
 
 
+def wear_pass(col, P, e, m, ao, flat, wear, f):
+    """Zużycie o sile f (0..1): brud w zagłębieniach, rdza, rysy, wytarcia. Progi rosną z f, więc przy
+    małym zużyciu są tylko pojedyncze rysy, a przy dużym rdzawe płaty i wytarte drewno."""
+    k = m['kind']
+    sd = zlib.crc32(e.name.encode()) & 0xFFFF
+    grime = np.clip((ao - 0.08) * 2.6, 0, 1) * (0.55 + 0.45 * fbm(P * 1.6, 2, 23)) * min(1.0, 0.3 + f)
+    gcol = np.array((52, 40, 30), float)
+    col = col * (1 - 0.6 * grime[:, None]) + gcol[None] * 0.6 * grime[:, None]
+    if k == 'metal':
+        rp = fbm(P * np.array([0.6, 0.6, 0.35]), 3, sd + 61)
+        rmask = np.clip((rp - (0.84 - 0.32 * f * f) + 0.2 * grime) * 5, 0, 1) * (0.65 + 0.35 * white(P, sd + 3, 4.0))
+        rcol = np.array((128, 68, 36), float) * (0.85 + 0.3 * fbm(P * 2.5, 2, sd + 5))[:, None]
+        col = col * (1 - 0.75 * rmask[:, None]) + rcol * 0.75 * rmask[:, None]
+        pits = (white(P, sd + 9, 5.0) > 0.99 - 0.04 * f) & (rmask > 0.1)
+        col[pits] *= 0.55
+        sc = fbm(P * np.array([2.6, 2.6, 0.22]), 2, sd + 57)
+        scr = (np.abs(sc - 0.5) < 0.004 + 0.01 * f) & ~flat & (white(P, sd + 59, 2.0) > 0.3)
+        col[scr] = col[scr] * 0.45 + wear[None] * 0.55
+        # wytarta oksyda: jaśniejsze, gołe płaty stali przy dużym zużyciu
+        bare = np.clip((fbm(P * np.array([0.7, 0.7, 0.3]), 3, sd + 63) - (0.9 - 0.25 * f)) * 5, 0, 1)
+        col = col * (1 - 0.45 * bare[:, None]) + wear[None] * 0.45 * bare[:, None]
+    elif k == 'wood':
+        wl = np.clip((fbm(P * 0.8, 3, sd + 71) - (0.78 - 0.24 * f)) * 5, 0, 1)
+        col = col * (1 - 0.45 * wl[:, None]) + wear[None] * 0.45 * wl[:, None]
+        col = col * (1 - 0.18 * f) + np.array((120, 104, 88), float)[None] * 0.18 * f   # wyblakłe, szare drewno
+        dk = np.clip((fbm(P * 1.1, 3, sd + 73) - (0.8 - 0.16 * f)) * 5, 0, 1)
+        col *= (1 - 0.35 * dk)[:, None]
+        nick = white(P, sd + 77, 3.0) > 0.995 - 0.015 * f
+        col[nick] *= 0.55
+    else:
+        sc = fbm(P * np.array([2.0, 2.0, 0.6]), 2, sd + 81)
+        scr = (np.abs(sc - 0.5) < 0.005 + 0.02 * f) & ~flat
+        col[scr] = col[scr] * 0.5 + wear[None] * 0.5
+        scuff = np.clip((fbm(P * 0.9, 2, sd + 83) - (0.8 - 0.15 * f)) * 4, 0, 1)
+        col = col * (1 - 0.25 * scuff[:, None]) + wear[None] * 0.25 * scuff[:, None]
+    return col
+
+
 def paint_face(g, fd, img, filled):
     e, Cg, ng = fd['el'], fd['Cg'], fd['ng']
     wpx, hpx = fd['wpx'], fd['hpx']
@@ -2880,6 +2919,20 @@ def paint_face(g, fd, img, filled):
     else:
         amt = (ef * m.get('edge', 0.5) * (0.25 + 0.6 * rnd))[:, None]
     ctx.col = ctx.col * (1 - amt) + wear[None] * amt
+    # AXON v2: stopnie zużycia broni (0 = jak nowa ... 3 = zajechana). Tylko zwykłe materiały broni, nie skiny.
+    # Brud i nalot w zagłębieniach (AO), rdzawe plamy, rysy na stali, wytarty lakier na drewnie, przetarcia polimeru.
+    # Poziom 0 to dotychczasowy wygląd; WEAR_IMGS dostaje obrazy poziomów 1..3 (build_model zapisuje je obok).
+    base_col = ctx.col.copy()
+    wearable = m.get('kind') in ('metal', 'poly', 'wood', 'bakelite') and not m.get('glow') and 'sc' not in m \
+        and not m.get('clean')
+    levels = {}
+    if WEAR_IMGS is not None:
+        for L in (1, 2, 3):
+            levels[L] = wear_pass(base_col.copy(), P, e, m, ao, ctx.flat, wear, L / 3.0) if wearable else base_col
+    for L, col in levels.items():
+        col = col + (white(P, 99, 4.0)[:, None] - 0.5) * 4
+        WEAR_IMGS[L][y0:y0 + hpx, x0:x0 + wpx, :3] = np.clip(col, 0, 255).reshape(hpx, wpx, 3)
+        WEAR_IMGS[L][y0:y0 + hpx, x0:x0 + wpx, 3] = 255
     # dither
     ctx.col += (white(P, 99, 4.0)[:, None] - 0.5) * 4
     img[y0:y0 + hpx, x0:x0 + wpx, :3] = np.clip(ctx.col, 0, 255).reshape(hpx, wpx, 3)
@@ -2908,7 +2961,9 @@ def r4(x):
     return float(round(x * 10000) / 10000)
 
 
-def build_model(g, tex_ref, display):
+def build_model(g, tex_ref, display, wear=False):
+    """wear=True: dodatkowo tekstury stopni zużycia 1..3 w g.wear_imgs (ta sama siatka UV)."""
+    global WEAR_IMGS
     faces = face_list(g)
     global CUR_DENS
     dens = getattr(g, 'density', DENSITY)
@@ -2917,8 +2972,13 @@ def build_model(g, tex_ref, display):
     CUR_DENS = dens
     img = np.zeros((TEX, TEX, 4), np.uint8)
     filled = np.zeros((TEX, TEX), bool)
-    for fd in faces:
-        paint_face(g, fd, img, filled)
+    WEAR_IMGS = {L: np.zeros((TEX, TEX, 4), np.uint8) for L in (1, 2, 3)} if wear else None
+    try:
+        for fd in faces:
+            paint_face(g, fd, img, filled)
+        g.wear_imgs = {L: dilate(w, filled.copy()) for L, w in WEAR_IMGS.items()} if wear else {}
+    finally:
+        WEAR_IMGS = None
     img = dilate(img, filled)
     by_el = {}
     for fd in faces:
@@ -3411,9 +3471,13 @@ if __name__ == '__main__':
         g = fn()
         dsp, pf = ads_display(g, disp[name])
         print(name, 'ADS lefthand', dsp['firstperson_lefthand'], 'front sight cam pos', pf.round(4))
-        model, img, dens, nf = build_model(g, 'qualityarmory:axon/' + name, dsp)
+        model, img, dens, nf = build_model(g, 'qualityarmory:axon/' + name, dsp, wear=True)
         json.dump(model, open(os.path.join(OUT, name + '.json'), 'w'), indent=1)
         Image.fromarray(img, 'RGBA').save(os.path.join(OUT, name + '.png'))
+        for L, wimg in g.wear_imgs.items():       # stopnie zużycia: <broń>_z1..z3 (model z inną teksturą)
+            wm = dict(model, textures={'0': 'qualityarmory:axon/%s_z%d' % (name, L), 'particle': 'qualityarmory:axon/%s_z%d' % (name, L)})
+            json.dump(wm, open(os.path.join(OUT, '%s_z%d.json' % (name, L)), 'w'), indent=1)
+            Image.fromarray(wimg, 'RGBA').save(os.path.join(OUT, '%s_z%d.png' % (name, L)))
         meta = dict(sight=g.sight, grip=g.grip, sight_mc=dict(
             rear=g.to_mc(np.array([[0, g.sight['rear'][1], g.sight['rear'][0]]]))[0].tolist(),
             front=g.to_mc(np.array([[0, g.sight['front'][1], g.sight['front'][0]]]))[0].tolist()),

@@ -109,6 +109,10 @@ def main():
         report[g] = n
         repl['assets/qualityarmory/models/gun/%s.json' % g] = mj
         repl['assets/qualityarmory/textures/axon/%s.png' % g] = png
+        for L in (1, 2, 3):     # stopnie zużycia (gen.py: <broń>_z1..z3), modele wariantów daje gen_axonguns.py
+            zp = os.path.join(HERE, 'build', '%s_z%d.png' % (g, L))
+            if g not in SKINS and os.path.exists(zp):
+                repl['assets/qualityarmory/textures/axon/%s_z%d.png' % (g, L)] = open(zp, 'rb').read()
     from gen_ammo import NAZWY as AMMO   # amunicja (gen_ammo.py): podmiana modeli qualityarmory:ammo/*
     for a in AMMO:
         base = a.replace('ammo', 'ammo_', 1)

@@ -349,7 +349,7 @@ def energy_frames(s, state, core):
 def top_frames(s, state):
     """Górna płyta z emiterem: pierścień w kolorze stanu, w środku przesłona."""
     color, bright, speed, _ = s.states()[state]
-    base = metal_tex(s, 7)
+    base = scrap_tex(s, 7, rivets=False) if s.index == 0 else metal_tex(s, 7)
     frames = []
     cx = cy = (T - 1) / 2
     for f in range(FRAMES):
@@ -475,15 +475,100 @@ def corners(size):
 # Rdzeń zawsze ma ściany 1.25 px w głąb: przy skali 1.2 to wciąż przed ścianą prawdziwego bloku,
 # więc crying obsidian spod spodu nigdzie nie prześwituje.
 
+# --- Standard v2: złomiarski reaktor (ręcznie zespawany z blach, rury, rdza, pas ostrzegawczy)
+
+RUST = ((96, 50, 30), (138, 76, 40), (170, 102, 56))
+
+
+def scrap_tex(s, seed, rivets=True):
+    """Blacha ze złomu: plamy rdzy przy krawędziach, krzywa spoina, nity w nierównych miejscach, zacieki."""
+    im = metal_tex(s, seed, rivets=False, sheen=False)
+    px = im.load()
+    for y in range(T):
+        for x in range(T):
+            c = px[x, y][:3]
+            edge = min(x, y, T - 1 - x, T - 1 - y)
+            n = noise(x // 2, y // 2, seed + 5)
+            r = n * (1.0 if edge < 3 else 0.6) + 0.15 * noise(x, y, seed + 9)
+            if r > 0.9:
+                c = RUST[int(noise(x, y, seed + 2) * 2.99)]
+            elif r > 0.82:
+                c = mix(c, RUST[1], 0.35)
+            if noise(x, 0, seed + 3) > 0.94 and y > 8 and noise(x, y // 4, seed + 4) > 0.45:   # zacieki
+                c = mix(c, RUST[0], 0.3)
+            px[x, y] = c + (255,)
+    yy = 10 + int(noise(1, 1, seed) * 10)                    # krzywa spoina w poprzek płyty
+    for x in range(2, T - 2):
+        y = yy + (1 if noise(x // 3, 7, seed) > 0.6 else 0)
+        px[x, y] = mix(s.dark, s.light, 0.3 + 0.4 * (x % 2)) + (255,)
+        px[x, y + 1] = s.dark + (255,)
+    if rivets:
+        for rx, ry in ((3, 3), (T - 5, 4), (4, T - 5), (T - 4, T - 4), (15, 3)):
+            px[rx, ry] = s.light + (255,)
+            px[rx + 1, ry + 1] = s.dark + (255,)
+            px[rx + 1, ry] = mix(s.light, s.metal, 0.5) + (255,)
+    return im
+
+
+def trim_scrap(s):
+    """Podstawa: pas ostrzegawczy namalowany ręcznie (nierówne skosy, odpryski), nad nim rdza."""
+    im = scrap_tex(s, 3, rivets=False)
+    px = im.load()
+    for y in range(T):
+        for x in range(T):
+            if 24 <= y <= 30:
+                stripe = ((x + y) // 4) % 2 == 0
+                c = (214, 160, 44) if stripe else BLACK
+                if noise(x // 2, y // 2, 21) > 0.9:
+                    c = mix(s.metal, RUST[1], noise(x, y, 22))
+                px[x, y] = c + (255,)
+            elif y in (23, 31):
+                px[x, y] = s.dark + (255,)
+    return im
+
+
+def pillar_pipe_scrap(s):
+    """Słup: gruba rura z obejmami na śruby, przy obejmach rdza."""
+    im = scrap_tex(s, 5, rivets=False)
+    px = im.load()
+    for y in range(T):
+        for x in range(T):
+            k = abs(x - 15.5) / 15.5
+            c = mix(mix(s.light, s.dark, k * k), px[x, y][:3], 0.45)
+            px[x, y] = c + (255,)
+    for y0 in (5, 18):
+        for y in range(y0, y0 + 4):
+            for x in range(T):
+                c = s.dark if y in (y0, y0 + 3) else mix(s.metal, s.light, 0.4)
+                if noise(x, y, 31) > 0.9:
+                    c = RUST[1]
+                px[x, y] = c + (255,)
+        px[26, y0 + 1] = s.light + (255,)
+        px[27, y0 + 2] = s.dark + (255,)
+    return im
+
+
 def els_standard():
     els = [
         box('podstawa', [0, 0, 0], [16, 2.5, 16], '#trim', per_face={'up': '#metal', 'down': '#metal'}),
         box('pokrywa', [0, 13.5, 0], [16, 16, 16], '#metal', per_face={'up': '#top'}),
         box('rdzen', [1.25, 2.5, 1.25], [14.75, 13.5, 14.75], '#core', which='nsew'),
+        box('lata', [9.5, 16, 1.5], [14.5, 16.3, 5.5], '#metal', which='nsewu'),      # krzywo przyspawana łata
+        box('ucho', [2.0, 16, 7.4], [2.6, 17.4, 8.6], '#pillar', which='nsewu'),      # ucho do podnoszenia
+        box('ucho', [4.6, 16, 7.4], [5.2, 17.4, 8.6], '#pillar', which='nsewu'),
+        box('ucho', [2.0, 17.0, 7.4], [5.2, 17.4, 8.6], '#pillar', which='nsewu'),
     ]
     for x, z in corners(3):
         els.append(box('slup', [x, 2.5, z], [x + 3, 13.5, z + 3], '#pillar', which='nsew'))
     grille(els, (4.75, 8, 11.25))
+    # rury po bokach z obejmami
+    els.append(box('rura', [5.2, 2.5, -0.6], [6.4, 13.5, 0.6], '#pillar'))
+    els.append(box('rura', [15.4, 2.5, 9.6], [16.6, 13.5, 10.8], '#pillar'))
+    els.append(box('obejma', [4.9, 6.0, -0.8], [6.7, 6.6, 0.8], '#metal'))
+    els.append(box('obejma', [15.2, 9.5, 9.3], [16.8, 10.1, 11.1], '#metal'))
+    # manometr na przodzie: tarcza świeci kolorem stanu
+    els.append(box('manometr', [9.6, 9.0, -0.5], [12.0, 11.4, 0.5], '#metal'))
+    els.append(box('tarcza', [9.9, 9.3, -0.55], [11.7, 11.1, -0.5], '#glow', which='n'))
     return els
 
 
@@ -1103,7 +1188,7 @@ def els_plazmowy():
 
 SKINS = {
     'standard': Skin(0, 'Standard', (60, 240, 90), (52, 54, 60), (84, 88, 96), (28, 29, 33),
-                     core_rods, trim_hazard, pillar_groove, els_standard),
+                     core_rods, trim_scrap, pillar_pipe_scrap, els_standard),
     'kwantowy': Skin(1, 'Kwantowy', (40, 215, 255), (196, 202, 212), (236, 240, 246), (120, 128, 142),
                      core_grid, trim_seam, pillar_groove, els_kwantowy),
     'pustka': Skin(2, 'Pustka', (186, 84, 255), (34, 22, 50), (74, 52, 104), (12, 8, 20),
@@ -1168,7 +1253,7 @@ def main():
         ns = 'axon:block/reactor/' + sid + '/'
         tex = os.path.join(OUT, 'assets/axon/textures/block/reactor', sid)
         models = os.path.join(OUT, 'assets/axon/models/block/reactor', sid)
-        write(os.path.join(tex, 'metal.png'), metal_tex(s, 1))
+        write(os.path.join(tex, 'metal.png'), scrap_tex(s, 1) if s.index == 0 else metal_tex(s, 1))
         write(os.path.join(tex, 'trim.png'), s.trim(s))
         write(os.path.join(tex, 'pillar.png'), s.pillar(s))
         if s.elite:

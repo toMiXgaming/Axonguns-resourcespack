@@ -15,7 +15,7 @@ więc pozycje w ręce, w ekwipunku i na ziemi się nie zmieniają. Bronie białe
 Uruchomienie:  python3 gen_narzedzia.py [nazwa ...]   ->  build/narz_<nazwa>.json|png (narzędzia),
 build/<nazwa>.json|png (bronie białe, stare nazwy zostają).
 """
-import json, math, os, sys
+import json, math, os, sys, zlib
 import numpy as np
 from PIL import Image
 
@@ -222,6 +222,12 @@ MATS.update({
     'black': dict(kind='t_metal', base=(38, 38, 42), wear=(108, 110, 116), edge=0.8, rust=0.12, var=0.07),
     'black_e': dict(kind='t_metal', base=(66, 68, 74), wear=(156, 158, 164), edge=0.7, rust=0.06),
     'forged': dict(kind='t_metal', base=(60, 62, 68), wear=(150, 152, 158), edge=0.8, rust=0.1),
+    'steel2': dict(kind='t_metal', base=(120, 124, 130), wear=(196, 200, 206), edge=0.7, rust=0.0, var=0.07),
+    'steel2_d': dict(kind='t_metal', base=(72, 76, 84), wear=(150, 154, 162), edge=0.75, rust=0.0, var=0.07),
+    'steel2_l': dict(kind='t_metal', base=(158, 162, 168), wear=(224, 226, 230), edge=0.6, rust=0.0, var=0.06),
+    'rail2': dict(kind='t_metal', base=(98, 100, 106), wear=(176, 178, 184), edge=0.7, rust=0.04, var=0.08),
+    'leaf2': dict(kind='t_metal', base=(70, 74, 80), wear=(160, 164, 172), edge=0.85, rust=0.03, var=0.07),
+    'edge_b': dict(kind='t_metal', base=(214, 218, 222), wear=(246, 248, 250), edge=0.4, rust=0.0, var=0.04),
     'rail': dict(kind='t_metal', base=(92, 86, 84), wear=(160, 150, 144), edge=0.7, rust=0.3),
     'leaf': dict(kind='t_metal', base=(52, 54, 58), wear=(130, 132, 138), edge=0.8, rust=0.32),
     'brass': dict(kind='t_metal', base=(196, 158, 74), wear=(240, 214, 140), edge=0.6, rust=0.0, var=0.07),
@@ -333,31 +339,47 @@ def _tip(s):
     return s if isinstance(s, str) else 'flint'
 
 
+def axe_blade(t, mat, edge_mat, seed, cols=None, hz0=0.42, beard=0.0):
+    """Ostrze siekiery z kolumn rozszerzających się ku krawędzi (+ opcjonalna broda w dół),
+    każda kolumna minimalnie przesunięta: kute / ciosane ręcznie. Zwraca x krawędzi."""
+    J = _jit(seed)
+    cols = cols or [(8.7, 9.6, 10.6, 13.6), (9.6, 10.5, 10.2, 13.9), (10.5, 11.4, 9.8, 14.4),
+                    (11.4, 12.2, 9.3 - beard * 0.5, 14.6), (12.2, 12.9, 8.9 - beard, 15.1), (12.9, 13.5, 8.4 - beard, 15.3)]
+    for i, (x0, x1, y0, y1) in enumerate(cols):
+        hz = hz0 - 0.045 * i
+        t.box((x0, y0 + J(0.18), 8 - hz), (x1, y1 + J(0.18), 8 + hz), mat, 'blade')
+    y = cols[-1][2] + 0.1
+    top = cols[-1][3] - 0.1
+    k = 0
+    while y < top - 0.05:
+        hgt = min(top - y, (1.1, 1.4, 0.9, 1.5, 1.0)[k % 5])
+        t.box((cols[-1][1], y, 8 - 0.2), (cols[-1][1] + 0.5 + 0.1 * ((k * 5) % 3) + J(0.06), y + hgt, 8 + 0.2), edge_mat, 'edge')
+        y += hgt
+        k += 1
+    return cols[-1][1]
+
+
 def v_axe(name, head, lash_m, stick, head_dark, stone):
+    """Siekiera prymitywna: ciosany klin (drewno) / odłupany kamień z krzemienną krawędzią / diament,
+    wciśnięty w rozszczepiony trzonek i obwiązany sznurem na krzyż."""
     t = Tool(name)
     handle(t, 13.8, stick, wrap=('leather', 'leather_d'), wrap_to=4.4)
-    # głowica: klin (stone: odłupany, wood: ciosany), ułożona na trzonku z podkładką
-    x0 = 8.5
-    t.box((x0, 9.6, 7.55), (x0 + 3.6, 14.6, 8.45), head, 'head')
-    t.box((x0 + 3.6, 10.1, 7.7), (x0 + 4.3, 14.1, 8.3), head, 'headb')
-    t.box((x0 + 4.3, 10.5, 7.82), (x0 + 4.7, 13.7, 8.18), head_dark if not stone else _tip(stone), 'bit')
-    t.box((x0 + 0.6, 14.6, 7.7), (x0 + 3.0, 15.0, 8.3), head, 'topnib')
-    t.box((x0 + 0.8, 9.2, 7.7), (x0 + 2.8, 9.6, 8.3), head, 'beard')
-    t.box((x0 + 3.0, 8.9, 7.8), (x0 + 3.8, 9.6, 8.2), head, 'beard')
-    t.box((7.35, 9.4, 7.35), (8.65, 14.8, 8.65), stick, 'eye')       # oko: trzonek grubszy przy głowicy
-    t.box((x0 + 1.0, 11.0, 7.45), (x0 + 1.3, 13.4, 7.55), head_dark, 'seam')
-    t.box((x0 + 1.0, 11.0, 8.45), (x0 + 1.3, 13.4, 8.55), head_dark, 'seam')
+    hm = 'w_h' if head == 'w_light' else head
+    edge = _tip(stone) if stone else 'w_dark_h'
+    axe_blade(t, hm, edge, zlib.crc32(name.encode()) & 0xFFFF, hz0=0.46)
+    t.box((7.35, 9.4, 7.35), (8.65, 14.8, 8.65), stick, 'eye')
+    t.box((7.9, 14.8, 7.5), (8.1, 15.3, 8.5), head_dark, 'split')       # rozszczepiony koniec trzonka
     lash(t, 8, 8, 10.2, 11.4, 0.62, lash_m)
     lash(t, 8, 8, 12.9, 14.1, 0.62, lash_m)
-    t.box((x0 - 0.1, 11.6, 7.4), (x0 + 1.5, 12.4, 7.55), lash_m, 'strap')
-    t.box((x0 - 0.1, 11.6, 8.45), (x0 + 1.5, 12.4, 8.6), lash_m, 'strap')
-    if not stone:
-        nail(t, 10.6, 12.3, 8.0, 1)
-        nail(t, 10.6, 12.3, 8.0, -1)
+    t.box((8.6, 11.0, 7.42), (10.0, 13.5, 7.54), lash_m, 'strap')        # sznur na krzyż przez głowicę
+    t.box((8.6, 11.0, 8.46), (10.0, 13.5, 8.58), lash_m, 'strap')
+    if stone:
+        for yy in (10.4, 12.0, 13.6):
+            t.box((10.2, yy, 7.5), (10.7, yy + 0.4, 7.56), _tip(stone), 'chip')
+            t.box((11.2, yy + 0.4, 8.44), (11.7, yy + 0.8, 8.5), _tip(stone), 'chip')
     else:
-        for yy in (10.4, 13.4):
-            t.box((x0 + 1.6, yy, 7.45), (x0 + 2.0, yy + 0.35, 7.55), _tip(stone), 'chip')
-            t.box((x0 + 2.4, yy + 0.4, 8.45), (x0 + 2.8, yy + 0.75, 8.55), _tip(stone), 'chip')
+        nail(t, 10.0, 12.3, 8.0, 1)
+        nail(t, 10.0, 12.3, 8.0, -1)
     return t
 
 
@@ -382,43 +404,56 @@ def pick_head(t, mat, tip, rib=None, under=None, tipn=2):
 
 
 def v_pickaxe(name, head, lash_m, stick, head_dark, stone):
+    """Kilof prymitywny: ręcznie ciosany łuk (drewno), dwa odłupane kamienne groty na drewnianym łuku (kamień),
+    diament: kuty łuk. Oko obwiązane sznurem, mocowanie klinem."""
     t = Tool(name)
     handle(t, 12.6, stick, wrap=('leather', 'leather_d'), wrap_to=4.4)
     hm = 'w_h' if head == 'w_light' else head
-    pick_head(t, hm, _tip(stone) if stone else 'w_dark_h', rib=head_dark if stone else 'w_old', under=head_dark)
+    if stone:
+        tip = _tip(stone)
+        arc_pick(t, body=hm, crown=hm, tip=tip, under=head_dark, seed=zlib.crc32(name.encode()) & 0xFFFF, tipn=2,
+                 h0=2.3, h1=1.15, z0=0.62, z1=0.42)
+    else:
+        arc_pick(t, body=hm, crown='w_old' if head == 'w_light' else hm, tip='w_dark_h', under=head_dark,
+                 seed=zlib.crc32(name.encode()) & 0xFFFF, tipn=1, h0=2.0, h1=0.8, z0=0.58, z1=0.34)
+    t.box((7.3, 11.6, 7.3), (8.7, 14.9, 8.7), stick, 'peye')
+    t.box((7.55, 14.9, 7.55), (8.45, 15.3, 8.45), head_dark, 'wedge')
     lash(t, 8, 8, 11.2, 12.0, 0.64, lash_m)
-    lash(t, 8, 8, 14.6, 15.2, 0.6, lash_m)
     t.box((6.9, 12.3, 7.28), (9.1, 12.7, 7.42), lash_m, 'strap')
     t.box((6.9, 12.3, 8.58), (9.1, 12.7, 8.72), lash_m, 'strap')
-    for x in (4.4, 11.6):               # dodatkowe opaski mocujące głowicę (drewno) / wyszczerbienia (kamień)
+    for x in (4.6, 11.0):
         if stone:
             t.box((x, 11.9, 8.45), (x + 0.4, 12.3, 8.56), _tip(stone), 'chip')
         else:
-            t.box((x - 0.1, 12.2, 7.36), (x + 0.5, 14.2, 7.44), 'cord', 'strap')
+            t.box((x - 0.1, 12.0, 7.36), (x + 0.4, 14.0, 7.44), 'cord', 'strap')
     return t
 
 
 def v_shovel(name, head, lash_m, stick, head_dark, stone):
+    """Łopata prymitywna: ręcznie ciosana / odłupana łyżka o nierównym obrysie, zaostrzona ku czubkowi,
+    wciśnięta w rozszczepiony trzonek i obwiązana sznurem."""
     t = Tool(name)
+    J = _jit(zlib.crc32(name.encode()) & 0xFFFF)
     handle(t, 10.4, stick, wrap=('leather', 'leather_d'), wrap_to=4.0)
     hm = 'w_h' if head == 'w_light' else head
-    rows = [(10.6, 11.8, 0.9), (11.8, 13.0, 1.5), (13.0, 14.2, 1.9), (14.2, 15.4, 2.0), (15.4, 16.2, 1.9),
-            (16.2, 16.8, 1.4), (16.8, 17.1, 0.7)]
+    rows = [(10.6, 11.6, 1.1), (11.6, 12.6, 1.7), (12.6, 13.6, 2.05), (13.6, 14.6, 2.15), (14.6, 15.4, 2.0),
+            (15.4, 16.1, 1.6), (16.1, 16.6, 1.05), (16.6, 16.95, 0.5)]
     for i, (y0, y1, hw) in enumerate(rows):
-        m = (_tip(stone) if stone else 'w_dark_h') if i == len(rows) - 1 else hm
-        t.box((8 - hw, y0, 7.62), (8 + hw, y1, 8.38), m, 'blade')
-        if 1 <= i <= len(rows) - 2:     # unoszące się brzegi: łyżka łopaty
-            t.box((8 - hw - 0.15, y0 + 0.1, 7.7), (8 - hw, y1 - 0.1, 8.45), head_dark, 'rimL')
-            t.box((8 + hw, y0 + 0.1, 7.7), (8 + hw + 0.15, y1 - 0.1, 8.45), head_dark, 'rimR')
-    t.box((7.6, 11.6, 7.45), (8.4, 16.4, 7.62), hm, 'spine')       # środkowe żebro
-    t.box((7.6, 11.6, 8.38), (8.4, 16.4, 8.55), hm, 'spine')
+        tip = i >= len(rows) - 2
+        m = (_tip(stone) if stone else 'w_dark_h') if tip else hm
+        l, r = hw + J(0.18), hw + J(0.18)
+        t.box((8 - l, y0, 7.62), (8 + r, y1, 8.38), m, 'blade')
+        if stone and 1 <= i < len(rows) - 2:        # odłupane krawędzie z krzemienia
+            t.box((8 - l - 0.16, y0 + 0.1, 7.7), (8 - l, y1 - 0.1, 8.3), _tip(stone), 'rimL')
+            t.box((8 + r, y0 + 0.1, 7.7), (8 + r + 0.16, y1 - 0.1, 8.3), _tip(stone), 'rimR')
+    t.box((7.6, 11.4, 7.46), (8.4, 15.2, 7.62), hm, 'spine')
+    t.box((7.6, 11.4, 8.38), (8.4, 15.2, 8.54), hm, 'spine')
     t.box((7.3, 9.6, 7.3), (8.7, 10.8, 8.7), stick, 'socket')
-    t.box((7.1, 10.3, 7.1), (8.9, 10.9, 8.9), stick, 'socket')
     lash(t, 8, 8, 9.0, 10.2, 0.6, lash_m)
     lash(t, 8, 8, 10.5, 11.2, 0.62, lash_m)
     for yy in (12.4, 14.0):
-        t.box((6.4, yy, 8.38), (6.9, yy + 0.4, 8.46), head_dark, 'chip')
-        t.box((9.2, yy + 0.3, 7.54), (9.7, yy + 0.7, 7.62), head_dark, 'chip')
+        t.box((6.5, yy, 8.38), (7.0, yy + 0.4, 8.46), head_dark, 'chip')
+        t.box((9.1, yy + 0.3, 7.54), (9.6, yy + 0.7, 7.62), head_dark, 'chip')
     return t
 
 
@@ -460,141 +495,228 @@ def rust_patch(t, x0, x1, y0, y1, z, side=1, tag='rustp'):
         t.box((x0, y0, z - 0.05), (x1, y1, z), 'rust', tag)
 
 
-def a_steel_axe():
-    t = Tool('narz_steel_axe')
-    handle(t, 13.0, 'steel_d', wrap=('tape', 'tape_g'), wrap_to=4.6, cap='steel', taper=0.0)
-    t.box((7.3, 8.8, 7.3), (8.7, 9.6, 8.7), 'tape', 'tape')
-    # resor: kilka warstw o różnej długości (jak w prawdziwym resorze piórowym)
-    t.box((8.5, 9.5, 7.7), (13.0, 14.5, 7.9), 'leaf', 'leaf1')
-    t.box((8.5, 9.7, 7.9), (12.4, 14.3, 8.1), 'leaf', 'leaf2')
-    t.box((8.5, 9.9, 8.1), (11.8, 14.1, 8.3), 'leaf', 'leaf3')
-    t.box((13.0, 9.0, 7.8), (13.6, 15.0, 8.2), 'edge', 'edge')
-    t.box((13.6, 9.6, 7.88), (13.9, 14.4, 8.12), 'edge', 'edge')
-    t.box((12.6, 9.0, 7.95), (13.0, 9.5, 8.05), 'edge', 'nick')
-    t.box((6.6, 10.5, 7.4), (8.5, 13.5, 8.6), 'steel', 'poll')
-    t.box((6.3, 11.0, 7.55), (6.6, 13.0, 8.45), 'steel_d', 'poll')
-    t.box((7.1, 12.9, 7.3), (8.7, 13.8, 8.7), 'steel_d', 'clamp')
-    t.box((7.1, 9.6, 7.3), (8.7, 10.5, 8.7), 'steel_d', 'clamp')
-    for y in (11.0, 12.9):
-        t.box((9.2, y, 7.5), (9.8, y + 0.6, 8.5), 'brass', 'rivet')
-        t.box((9.3, y + 0.1, 8.5), (9.7, y + 0.5, 8.62), 'brass', 'rivet')
-        t.box((9.3, y + 0.1, 7.38), (9.7, y + 0.5, 7.5), 'brass', 'rivet')
-    for x in (10.6, 11.6, 12.4):                                    # żebrowanie / ślady kucia na resorze
-        t.box((x, 10.4, 7.62), (x + 0.3, 13.6, 7.7), 'steel_d', 'dent')
-    rust_patch(t, 9.4, 11.2, 13.0, 14.1, 8.3, 1)
-    rust_patch(t, 10.2, 12.2, 9.8, 10.8, 7.7, -1)
-    rust_patch(t, 7.5, 8.6, 5.5, 6.5, 8.52, 1, 'rustw')
-    return t
+def _jit(seed):
+    """Powtarzalne „drżenie ręki”: małe przesunięcia, żeby kształty wyglądały na kute i cięte ręcznie."""
+    import random as _r
+    r = _r.Random(seed)
+    return lambda a: r.uniform(-a, a)
+
+
+def arc_pick(t, half=6.6, top=14.6, sag=2.3, h0=2.3, h1=0.75, z0=0.62, z1=0.3, step=0.55,
+             body='rail', crown='steel_l', tip='edge', tipn=2, under=None, seed=1, side=1, half_b=None, flat_b=False):
+    """Łuk kilofa z wąskich segmentów; każdy segment lekko przesunięty (kute ręcznie, nie frezowane).
+    side=1 strona z grotem, druga strona może być krótsza (half_b) i zakończona płaskim, krzywo uciętym dłutem."""
+    J = _jit(seed)
+    for sx in (1, -1):
+        hl = half if (sx == side or half_b is None) else half_b
+        flat = flat_b and sx != side
+        n = int(math.ceil(hl / step))
+        for i in range(n):
+            d0, d1 = i * step, min(hl, (i + 1) * step)
+            f = ((d0 + d1) / 2) / half
+            yt = top - sag * f * f + J(0.12)
+            hh = (h0 + (h1 - h0) * f if not flat else h0 * 0.85) + J(0.1)
+            hz = (z0 + (z1 - z0) * f if not flat else z0 * 0.8) + J(0.04)
+            a, b = (8 + d0, 8 + d1) if sx > 0 else (8 - d1, 8 - d0)
+            if i >= n - tipn:
+                if flat:   # dłuto: szerokie, krzywo ucięte, jaśniejsza krawędź
+                    t.box((a, yt - hh - 0.25 * (i - n + tipn + 1), 8 - hz), (b, yt, 8 + hz), tip, 'pchisel')
+                else:
+                    t.box((a, yt - hh * 0.8, 8 - hz), (b, yt, 8 + hz), tip, 'ptip')
+                continue
+            t.box((a, yt - hh + 0.35, 8 - hz * 0.62), (b, yt - 0.42, 8 + hz * 0.62), body, 'pweb')
+            t.box((a, yt - 0.42, 8 - hz), (b, yt, 8 + hz), crown, 'pcrown')
+            t.box((a, yt - hh, 8 - hz * 0.85), (b, yt - hh + 0.35, 8 + hz * 0.85), under or body, 'pfoot')
 
 
 def a_steel_pickaxe():
+    """Kilof z odcinka szyny, wygięty na kowadle: z jednej strony długi grot, z drugiej krótsze, krzywo ucięte
+    dłuto. Głowica siedzi w zespawanej z blach tulei, dociśniętej klinem, owiniętej drutem i spiętej śrubą."""
     t = Tool('narz_steel_pickaxe')
-    handle(t, 12.2, 'w_old', wrap=('leather', 'leather_d'), wrap_to=4.4)
-    pick_head(t, 'rail', 'steel', rib='steel_d', under='steel_d')
-    t.box((7.15, 11.6, 7.1), (8.85, 12.2, 8.9), 'brass', 'collar')
-    t.box((7.15, 14.6, 7.1), (8.85, 15.1, 8.9), 'steel_d', 'cap')
-    t.box((6.8, 12.2, 7.28), (9.2, 12.5, 8.72), 'steel_d', 'strap')
-    for x in (5.0, 6.4, 9.6, 11.0):                                 # otwory po śrubach
-        t.box((x, 13.0, 7.37), (x + 0.45, 13.5, 7.42), 'black', 'hole')
-        t.box((x, 13.0, 8.58), (x + 0.45, 13.5, 8.63), 'black', 'hole')
-    for x in (4.6, 9.4, 11.4):
-        rust_patch(t, x, x + 1.2, 12.5, 13.6, 8.52, 1)
-    rust_patch(t, 5.4, 7.2, 12.6, 13.6, 7.48, -1)
-    for sx in (1, -1):
-        a = 13.9 if sx > 0 else 16 - 14.3
-        t.box((a, 11.0, 7.88), (a + 0.4, 11.7, 8.12), 'edge', 'edge')
+    handle(t, 12.4, 'w_old', wrap=('leather_d', 'leather'), wrap_to=5.0)
+    arc_pick(t, body='rail', crown='steel_l', tip='edge', under='steel_d', seed=7, half=6.8, half_b=5.2, flat_b=True)
+    # tuleja z dwóch blach, krzywa spoina
+    t.box((7.15, 11.3, 7.1), (8.85, 15.0, 8.9), 'steel_d', 'eye')
+    t.box((6.9, 12.0, 7.25), (7.15, 14.4, 8.75), 'steel', 'plateL')
+    t.box((8.85, 11.8, 7.25), (9.15, 14.6, 8.75), 'steel', 'plateR')
+    for i, y in enumerate((11.9, 12.5, 13.1, 13.7, 14.3)):
+        t.box((7.0 + 0.06 * i, y, 8.9), (8.9, y + 0.45, 9.02), 'steel_d', 'weld')
+    t.box((7.6, 15.0, 7.45), (8.35, 15.45, 8.55), 'w_old', 'wedge')        # klin, lekko wystaje
+    t.box((7.0, 10.9, 7.0), (9.0, 11.4, 9.0), 'brass', 'collar')
+    t.box((6.5, 12.7, 7.85), (9.5, 13.15, 8.15), 'steel_d', 'bolt')        # śruba na wylot
+    t.box((6.3, 12.6, 7.75), (6.5, 13.25, 8.25), 'steel', 'nut')
+    t.box((9.5, 12.6, 7.75), (9.75, 13.25, 8.25), 'steel', 'nut')
+    lash(t, 8, 8, 10.0, 10.9, 0.6, 'wire')
+    for x in (4.6, 10.0):
+        rust_patch(t, x, x + 1.3, 12.9, 13.9, 8.62, 1)
+    rust_patch(t, 5.2, 6.6, 12.8, 13.8, 7.38, -1)
+    t.box((13.0, 11.4, 7.9), (13.4, 11.8, 8.1), 'black', 'nick')
+    t.box((14.2, 11.6, 7.9), (14.7, 12.0, 8.1), 'edge', 'bevel')
+    return t
+
+
+def a_steel_axe():
+    """Siekiera z pióra resoru wyciętego palnikiem: nierówna, falista krawędź ostrza (ręcznie szlifowana),
+    warstwy resoru różnej długości, oko z giętego płaskownika zespawanego krzywą spoiną, obuch z łba śruby."""
+    t = Tool('narz_steel_axe')
+    J = _jit(11)
+    handle(t, 13.4, 'steel_d', wrap=('tape', 'tape_g'), wrap_to=5.0, cap='steel', taper=0.0)
+    cols = [(8.7, 9.6, 10.6, 13.6), (9.6, 10.5, 10.2, 13.9), (10.5, 11.4, 9.8, 14.4), (11.4, 12.2, 9.2, 14.6),
+            (12.2, 12.9, 8.9, 15.2), (12.9, 13.5, 8.4, 15.3)]
+    for i, (x0, x1, y0, y1) in enumerate(cols):
+        hz = 0.42 - 0.045 * i
+        y0 += J(0.2); y1 += J(0.2)
+        t.box((x0, y0, 8 - hz), (x1, y1, 8 + hz), 'leaf', 'blade')
+        if i < 4 - (i % 2):
+            t.box((x0, y0 + 0.5, 8 + hz), (x1, y1 - 0.6 + J(0.2), 8 + hz + 0.12), 'leaf', 'leafL')
+            t.box((x0, y0 + 0.6, 8 - hz - 0.12), (x1, y1 - 0.5, 8 - hz), 'leaf', 'leafL')
+    # falista krawędź: kilka krótkich odcinków, każdy trochę wysunięty inaczej
+    y = 8.5
+    for k, hgt in enumerate((1.1, 1.4, 0.9, 1.5, 1.0, 1.0)):
+        dx = 0.12 * ((k * 5) % 3) + J(0.08)
+        t.box((13.5, y, 7.8), (14.05 + dx, y + hgt, 8.2), 'edge', 'edge')
+        y += hgt
+    t.box((13.4, 8.2, 7.85), (13.9, 8.6, 8.15), 'edge', 'horn')
+    # oko z płaskownika, spoina, obuch z łba śruby
+    t.box((7.15, 10.2, 7.25), (8.85, 14.2, 8.75), 'steel', 'eye')
+    t.box((7.0, 10.4, 7.1), (7.25, 14.0, 8.9), 'steel_d', 'strap')
+    for i, yy in enumerate((10.5, 11.1, 11.7, 12.3, 12.9, 13.5)):
+        t.box((8.6, yy, 8.72), (9.0 + 0.05 * (i % 2), yy + 0.5, 8.86), 'steel_d', 'weld')
+    t.box((5.7, 11.0, 7.4), (7.0, 13.4, 8.6), 'steel_d', 'poll')
+    t.box((5.3, 11.3, 7.55), (5.7, 13.1, 8.45), 'steel_l', 'pollface')
+    t.box((5.5, 11.0, 7.75), (5.7, 11.3, 8.25), 'steel_l', 'mushroom')     # rozklepany łeb
+    t.box((5.5, 13.1, 7.75), (5.7, 13.4, 8.25), 'steel_l', 'mushroom')
+    t.box((7.1, 14.2, 7.4), (8.9, 14.6, 8.6), 'steel_d', 'wedge')
+    t.box((7.3, 9.4, 7.3), (8.7, 10.2, 8.7), 'tape', 'tape')
+    for x in (10.7, 11.7, 12.5):
+        t.box((x, 10.6 + J(0.3), 8.42), (x + 0.3, 13.4 + J(0.3), 8.48), 'steel_d', 'dent')
+    rust_patch(t, 9.2, 11.4, 13.0, 14.2, 8.55, 1)
+    rust_patch(t, 10.0, 12.2, 9.9, 11.0, 7.45, -1)
+    rust_patch(t, 7.5, 8.6, 5.8, 6.8, 8.52, 1, 'rustw')
+    for yy in (11.0, 12.9):
+        for z, sd in ((8.42, 1), (7.58, -1)):
+            zz = (z, z + 0.14) if sd > 0 else (z - 0.14, z)
+            t.box((9.4, yy, zz[0]), (9.95, yy + 0.55, zz[1]), 'brass', 'rivet')
     return t
 
 
 def a_steel_shovel():
+    """Saperka z wojskowego demobilu, łatana: krzywo przycięta łyżka (jeden róg ścięty), nitowana łata z innej
+    blachy, wytarte jasne brzegi i grot, tulejka ściągnięta drutem."""
     t = Tool('narz_steel_shovel')
-    handle(t, 9.8, 'w_old', wrap=('leather', 'leather_d'), wrap_to=3.6)
-    t.box((7.3, 9.2, 7.3), (8.7, 10.7, 8.7), 'paint_olive', 'socket')
-    t.box((7.1, 10.2, 7.1), (8.9, 10.8, 8.9), 'steel', 'ferrule')
-    rows = [(10.6, 11.8, 1.0), (11.8, 13.0, 1.7), (13.0, 14.2, 2.1), (14.2, 15.4, 2.2), (15.4, 16.2, 2.1),
-            (16.2, 16.8, 1.5), (16.8, 17.1, 0.8)]
+    J = _jit(23)
+    handle(t, 9.8, 'w_old', wrap=('leather_d', 'leather'), wrap_to=4.0)
+    t.box((7.25, 9.0, 7.25), (8.75, 11.0, 8.75), 'paint_olive', 'socket')
+    t.box((7.1, 10.6, 7.1), (8.9, 11.1, 8.9), 'steel', 'ferrule')
+    rows = [(10.9, 11.6, 1.2), (11.6, 12.4, 1.9), (12.4, 13.4, 2.3), (13.4, 14.4, 2.4), (14.4, 15.2, 2.3),
+            (15.2, 15.8, 1.9), (15.8, 16.3, 1.35), (16.3, 16.7, 0.8), (16.7, 17.0, 0.35)]
     for i, (y0, y1, hw) in enumerate(rows):
-        last = i == len(rows) - 1
-        t.box((8 - hw, y0, 7.72), (8 + hw, y1, 8.28), 'edge' if last else 'paint_olive', 'plate')
-        if 1 <= i <= len(rows) - 2:
-            t.box((8 - hw - 0.15, y0 + 0.05, 7.76), (8 - hw, y1 - 0.05, 8.45), 'steel_l', 'rimL')
-            t.box((8 + hw, y0 + 0.05, 7.76), (8 + hw + 0.15, y1 - 0.05, 8.45), 'steel_l', 'rimR')
-    t.box((7.55, 11.2, 7.5), (8.45, 15.6, 7.72), 'paint_olive', 'rib')
-    t.box((7.55, 11.2, 8.28), (8.45, 15.6, 8.5), 'paint_olive', 'rib')
-    for x, y in ((6.2, 12.0), (9.8, 12.0)):
-        t.box((x - 0.2, y - 0.2, 8.28), (x + 0.2, y + 0.2, 8.4), 'steel_l', 'rivet')
-        t.box((x - 0.2, y - 0.2, 7.6), (x + 0.2, y + 0.2, 7.72), 'steel_l', 'rivet')
-    rust_patch(t, 5.8, 7.4, 12.2, 13.4, 8.28, 1)
-    rust_patch(t, 8.6, 10.4, 13.6, 15.2, 7.72, -1)
-    rust_patch(t, 8.8, 10.2, 11.4, 12.4, 8.28, 1)
+        tip = i >= len(rows) - 3
+        l, r = hw + J(0.15), hw + J(0.15)
+        if i in (5, 6):            # ścięty róg z prawej
+            r -= 0.5
+        t.box((8 - l, y0, 7.74), (8 + r, y1, 8.26), 'edge' if tip else 'paint_olive', 'plate')
+        if not tip and i >= 1:
+            t.box((8 - l - 0.18, y0, 7.78), (8 - l, y1, 8.4), 'edge', 'rimL')
+            t.box((8 + r, y0, 7.78), (8 + r + 0.18, y1, 8.4), 'edge', 'rimR')
+    t.box((7.6, 11.2, 7.56), (8.4, 15.4, 7.74), 'paint_olive', 'rib')
+    t.box((7.6, 11.2, 8.26), (8.4, 15.4, 8.44), 'paint_olive', 'rib')
+    # łata z innej blachy, przynitowana krzywo
+    t.box((8.6, 13.2, 8.26), (10.1, 14.9, 8.36), 'rail', 'patch')
+    for x, y in ((8.85, 13.45), (9.85, 13.5), (8.85, 14.6), (9.8, 14.65)):
+        t.box((x - 0.14, y - 0.14, 8.36), (x + 0.14, y + 0.14, 8.44), 'brass', 'rivet')
+    rust_patch(t, 5.8, 7.4, 12.4, 13.6, 8.26, 1)
+    rust_patch(t, 8.6, 10.4, 13.6, 15.0, 7.74, -1)
+    lash(t, 8, 8, 8.2, 9.0, 0.6, 'wire')
+    for x in (6.4, 9.6):
+        t.box((x - 0.22, 11.9, 8.26), (x + 0.22, 12.35, 8.38), 'steel_l', 'rivet')
+        t.box((x - 0.22, 11.9, 7.62), (x + 0.22, 12.35, 7.74), 'steel_l', 'rivet')
     return t
 
 
 def a_hardened_axe():
+    """Utwardzana siekiera brodata: kuta w ciemnej stali, przy krawędzi pas nalotu po hartowaniu (słomkowo-złoty),
+    jasna szlifowana krawędź, broda schodząca w dół, obuch z wybitym znakiem kowala, mosiężne nity, trzonek jesionowy."""
     t = Tool('narz_hardened_axe')
-    handle(t, 13.5, 'w_ash', wrap=('leather', 'leather_d'), wrap_to=4.4)
-    t.box((8.5, 9.5, 7.65), (12.0, 14.5, 8.35), 'forged', 'head')
-    t.box((12.0, 9.0, 7.7), (13.5, 15.0, 8.3), 'tempered', 'band')
-    t.box((13.5, 8.5, 7.78), (14.0, 15.5, 8.22), 'edge', 'edge')
-    t.box((14.0, 9.0, 7.88), (14.2, 15.0, 8.12), 'edge', 'edge')
-    t.box((5.5, 11.0, 7.4), (8.5, 13.5, 8.6), 'forged', 'poll')
-    t.box((5.1, 11.4, 7.55), (5.5, 13.1, 8.45), 'steel_d', 'poll')
-    t.box((7.6, 13.5, 7.6), (8.4, 14.0, 8.4), 'brass', 'cap')
-    t.box((7.3, 9.0, 7.3), (8.7, 9.6, 8.7), 'brass', 'collar')
-    t.box((8.5, 14.5, 7.7), (11.5, 14.9, 8.3), 'forged', 'top')
-    t.box((8.5, 9.1, 7.7), (11.5, 9.5, 8.3), 'forged', 'bottom')
-    t.box((9.0, 10.5, 7.55), (11.6, 13.5, 7.65), 'steel_d', 'fuller')         # wgłębienie (fuller)
-    t.box((9.0, 10.5, 8.35), (11.6, 13.5, 8.45), 'steel_d', 'fuller')
-    for y in (10.2, 13.0):
-        t.box((9.2, y, 7.45), (9.8, y + 0.5, 7.55), 'brass', 'rivet')
-        t.box((9.2, y, 8.45), (9.8, y + 0.5, 8.55), 'brass', 'rivet')
-    for y in (10.0, 11.4, 12.8, 14.2):                                       # ślady kucia na obuchu
-        t.box((5.4, y, 7.35), (7.6, y + 0.35, 7.42), 'steel_d', 'hammer')
-    rust_patch(t, 8.8, 10.0, 13.2, 14.4, 8.35, 1)
-    rust_patch(t, 6.0, 7.4, 11.0, 12.2, 7.4, -1)
-    t.box((13.0, 8.8, 7.95), (13.4, 9.3, 8.05), 'black', 'nick')
+    J = _jit(31)
+    handle(t, 13.6, 'w_ash', wrap=('leather', 'leather_d'), wrap_to=4.8)
+    cols = [(8.7, 9.7, 10.8, 13.8), (9.7, 10.7, 10.3, 14.1), (10.7, 11.6, 9.4, 14.5), (11.6, 12.4, 8.5, 14.9),
+            (12.4, 13.1, 8.0, 15.3)]
+    for i, (x0, x1, y0, y1) in enumerate(cols):
+        hz = 0.5 - 0.05 * i
+        mat = 'tempered' if i == len(cols) - 1 else 'forged'
+        t.box((x0, y0 + J(0.15), 8 - hz), (x1, y1 + J(0.15), 8 + hz), mat, 'blade')
+    y = 8.1
+    for k, hgt in enumerate((1.3, 1.6, 1.2, 1.8, 1.2)):
+        t.box((13.1, y, 7.8), (13.65 + 0.08 * (k % 2) + J(0.05), min(15.2, y + hgt), 8.2), 'edge', 'edge')
+        y += hgt
+    t.box((9.4, 11.4, 7.42), (11.6, 13.4, 7.5), 'steel_d', 'fuller')
+    t.box((9.4, 11.4, 8.5), (11.6, 13.4, 8.58), 'steel_d', 'fuller')
+    t.box((7.15, 10.0, 7.2), (8.85, 14.4, 8.8), 'forged', 'eye')
+    t.box((5.6, 10.8, 7.35), (7.15, 13.6, 8.65), 'forged', 'poll')
+    t.box((5.25, 11.1, 7.5), (5.6, 13.3, 8.5), 'steel_l', 'pollface')
+    t.box((6.0, 12.0, 8.65), (6.6, 12.6, 8.72), 'black', 'mark')       # znak kowala
+    t.box((7.3, 9.3, 7.3), (8.7, 10.0, 8.7), 'brass', 'collar')
+    t.box((7.6, 14.4, 7.6), (8.4, 14.8, 8.4), 'brass', 'cap')
+    for y in (10.8, 13.2):
+        for z, sd in ((8.48, 1), (7.52, -1)):
+            zz = (z, z + 0.12) if sd > 0 else (z - 0.12, z)
+            t.box((9.1, y, zz[0]), (9.6, y + 0.5, zz[1]), 'brass', 'rivet')
+    for y in (10.2, 11.6, 13.0):
+        t.box((5.7, y, 7.3), (7.0, y + 0.3, 7.36), 'steel_d', 'hammer')
+    rust_patch(t, 8.9, 10.0, 13.6, 14.4, 8.5, 1)
+    rust_patch(t, 5.9, 6.9, 11.2, 12.0, 7.35, -1)
+    t.box((13.4, 11.0, 7.95), (13.8, 11.4, 8.05), 'black', 'nick')
     return t
 
 
 def a_hardened_pickaxe():
+    """Utwardzany kilof: kuty łuk z ciemnej stali, hartowane (złotawe) groty z jasnym szlifem, nakładki na oku
+    nitowane mosiądzem, klin i owijka z drutu. Nierówny, kuty łuk (każdy segment z młota)."""
     t = Tool('narz_hardened_pickaxe')
-    handle(t, 12.2, 'w_ash', wrap=('leather', 'leather_d'), wrap_to=4.4)
-    pick_head(t, 'forged', 'tempered', rib='steel_d', under='black_e')
-    t.box((6.6, 11.8, 7.0), (9.4, 14.8, 9.0), 'steel', 'boss')
-    t.box((7.0, 12.2, 8.98), (9.0, 14.4, 9.1), 'steel_d', 'bossp')
-    t.box((7.0, 12.2, 6.9), (9.0, 14.4, 7.02), 'steel_d', 'bossp')
-    t.box((7.15, 11.2, 7.15), (8.85, 11.8, 8.85), 'brass', 'collar')
+    handle(t, 12.4, 'w_ash', wrap=('leather', 'leather_d'), wrap_to=4.8)
+    arc_pick(t, body='forged', crown='black_e', tip='tempered', under='steel_d', seed=41, tipn=3,
+             h0=2.5, h1=0.8, z0=0.68, z1=0.32, half=6.9)
     for sx in (1, -1):
-        a = 14.3 if sx > 0 else 16 - 14.55
-        t.box((a, 10.9, 7.78), (a + 0.25, 11.7, 8.22), 'gem', 'gem')
-    for x, y in ((7.2, 12.3), (8.8, 12.3), (7.2, 14.2), (8.8, 14.2)):
-        t.box((x - 0.2, y - 0.2, 9.1), (x + 0.2, y + 0.2, 9.2), 'brass', 'rivet')
-        t.box((x - 0.2, y - 0.2, 6.8), (x + 0.2, y + 0.2, 6.9), 'brass', 'rivet')
-    rust_patch(t, 3.8, 5.6, 12.4, 13.4, 8.55, 1)
-    rust_patch(t, 10.4, 12.0, 12.2, 13.2, 7.45, -1)
+        a = 14.55 if sx > 0 else 16 - 14.95
+        t.box((a, 11.0, 7.86), (a + 0.4, 11.5, 8.14), 'edge', 'bevel')
+    t.box((6.6, 11.6, 6.95), (9.4, 14.9, 9.05), 'steel', 'boss')
+    t.box((7.0, 12.0, 9.05), (9.0, 14.5, 9.15), 'steel_d', 'bossp')
+    t.box((7.0, 12.0, 6.85), (9.0, 14.5, 6.95), 'steel_d', 'bossp')
+    t.box((7.6, 14.9, 7.5), (8.4, 15.35, 8.5), 'w_ash', 'wedge')
+    t.box((7.15, 11.0, 7.15), (8.85, 11.6, 8.85), 'brass', 'collar')
+    lash(t, 8, 8, 10.0, 11.0, 0.6, 'wire')
+    for x, y in ((7.25, 12.4), (8.75, 12.4), (7.25, 14.1), (8.75, 14.1)):
+        t.box((x - 0.2, y - 0.2, 9.15), (x + 0.2, y + 0.2, 9.25), 'brass', 'rivet')
+        t.box((x - 0.2, y - 0.2, 6.75), (x + 0.2, y + 0.2, 6.85), 'brass', 'rivet')
+    rust_patch(t, 3.8, 5.4, 12.6, 13.5, 8.6, 1)
+    rust_patch(t, 10.6, 12.0, 12.4, 13.3, 7.4, -1)
     return t
 
 
 def a_steel_hoe():
+    """Motyka z kawałka resoru zagiętego na gorąco: ostrze opada w dół, krawędź falista i jaśniejsza,
+    tuleja z rury zgnieciona i przespawana, owinięta drutem."""
     t = Tool('narz_steel_hoe')
-    handle(t, 13.6, 'w_old', wrap=('leather', 'leather_d'), wrap_to=4.4)
+    J = _jit(53)
+    handle(t, 13.6, 'w_old', wrap=('leather_d', 'leather'), wrap_to=4.8)
     t.box((7.15, 11.4, 7.1), (8.85, 12.0, 8.9), 'brass', 'collar')
     t.box((7.1, 12.4, 7.1), (8.9, 14.9, 8.9), 'steel_d', 'eye')
-    # głowica z kawałka resoru: dwie warstwy, haczyk w dół i krawędź tnąca
-    t.box((8.9, 12.8, 7.7), (12.4, 14.3, 7.9), 'leaf', 'leaf1')
-    t.box((8.9, 13.0, 7.9), (11.8, 14.1, 8.3), 'leaf', 'leaf2')
-    t.box((12.4, 12.4, 7.8), (13.2, 14.1, 8.2), 'edge', 'edge')
-    t.box((11.4, 11.4, 7.78), (12.4, 12.8, 8.22), 'leaf', 'hook')
-    t.box((11.7, 10.8, 7.86), (12.3, 11.4, 8.14), 'edge', 'hooktip')
-    t.box((12.8, 12.6, 7.9), (13.5, 13.7, 8.1), 'steel_d', 'nick')
-    for x in (10.0, 11.0):
-        t.box((x, 13.0, 8.3), (x + 0.3, 13.9, 8.4), 'steel_d', 'dent')
-    for y in (13.2,):
-        t.box((9.5, y, 7.6), (10.1, y + 0.6, 8.4), 'brass', 'rivet')
-        t.box((9.6, y + 0.1, 8.4), (10.0, y + 0.5, 8.52), 'brass', 'rivet')
-        t.box((9.6, y + 0.1, 7.48), (10.0, y + 0.5, 7.6), 'brass', 'rivet')
-    rust_patch(t, 10.6, 12.0, 13.2, 14.0, 8.3, 1)
-    rust_patch(t, 9.6, 11.2, 12.9, 13.7, 7.7, -1)
+    t.box((8.9, 13.0, 8.86), (9.2, 14.6, 9.0), 'steel_d', 'weld')
+    # ramię z resoru: poziomo, potem zagięte w dół (schodki)
+    t.box((8.9, 13.3, 7.72), (11.4, 14.4, 8.28), 'leaf', 'arm')
+    t.box((8.9, 13.5, 8.28), (10.8, 14.2, 8.4), 'leaf', 'arm2')
+    steps = [(11.4, 12.2, 12.8, 14.3), (12.2, 12.9, 11.9, 14.0), (12.9, 13.5, 10.9, 13.4), (13.5, 14.0, 10.0, 12.6)]
+    for i, (x0, x1, y0, y1) in enumerate(steps):
+        t.box((x0, y0 + J(0.12), 7.76 + 0.03 * i), (x1, y1 + J(0.12), 8.24 - 0.03 * i), 'leaf', 'bend')
+    for k, (y0, y1) in enumerate(((9.5, 10.3), (10.3, 11.4), (11.4, 12.4))):
+        t.box((14.0, y0, 7.86), (14.45 + 0.1 * (k % 2), y1, 8.14), 'edge', 'edge')
+    t.box((13.6, 9.3, 7.9), (14.2, 9.6, 8.1), 'edge', 'edge')
+    lash(t, 8, 8, 10.4, 11.3, 0.6, 'wire')
+    for x in (9.6, 10.5):
+        t.box((x, 13.5, 8.4), (x + 0.3, 14.1, 8.46), 'steel_d', 'dent')
+    rust_patch(t, 9.4, 11.0, 13.4, 14.3, 8.4, 1)
+    rust_patch(t, 12.2, 13.4, 11.8, 13.2, 7.72, -1)
     return t
 
 

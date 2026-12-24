@@ -78,6 +78,10 @@ Z założonym celownikiem (kolimator, holo, luneta) broń ma wariant bez muszki 
 
 Przedmiot w pierwszej osobie ma stały FOV 70, więc nakładka zajmuje zawsze to samo miejsce, a przybliżenie robi plugin. Podgląd: `podglady/celowniki.png`, `podglady/dodatki-nowe.png`.
 
+## Stopnie zużycia broni
+
+Każda bazowa broń (bez skinów premium) ma cztery wyglądy zależne od stanu z AxonItems (`axonitems:condition` / `max_condition`): powyżej 75% jak nowa, potem rysy i brud, plamy rdzy i wytarty lakier, a poniżej 25% rdzawe płaty, goła stal i wyblakłe drewno. `gen.py` zapisuje tekstury `build/<broń>_z1..z3.png` (stopień 0 to zwykła tekstura), a `gen_axonguns.py` wybiera je w `axon:bron` przez `range_dispatch` na drugim floacie `custom_model_data` (warianty `axon:bron/<wariant>/<broń>_zN`). AxonGuns wpisuje ten float przy wyjęciu broni (`GunItems.wearLevel`), więc wygląd zmienia się po schowaniu i ponownym wyjęciu. Bez drugiego floata broń wygląda jak nowa. Dopisanie do gotowych zipów: `zrodla/dodaj_zuzycie.py`.
+
 ## Wersje Minecrafta (1.21–1.21.11)
 
 Jedna paczka działa na wszystkich wersjach 1.21.x. `pack.mcmeta` deklaruje formaty 34–75 w obu zapisach (stary `pack_format` + `supported_formats` i nowy `min_format`/`max_format` od 1.21.9), a różnice między wersjami załatwiają nakładki (`overlays`), które gra wczytuje tylko na pasujących wersjach:

@@ -202,14 +202,28 @@ def bez_przyrzadow(model):
     return m
 
 
-def _bron(wariant, name):
-    model = {'type': 'minecraft:model', 'model': 'axon:bron/%s/%s' % (wariant, name)}
+EXTRA_NAMES = set()         # ścieżki dopisywane do zipa w tej samej przebudowie (build_pack.py)
+ZUZYCIE = set()             # bronie z teksturami stopni zużycia <broń>_z1..z3 (wypełnia pliki())
+
+
+def _bron1(wariant, name, z=''):
+    model = {'type': 'minecraft:model', 'model': 'axon:bron/%s/%s%s' % (wariant, name, z)}
     if name not in BEZ_PRZYRZADOW:
         return model
-    bez = {'type': 'minecraft:model', 'model': 'axon:bron/%s_bez/%s' % (wariant, name)}
+    bez = {'type': 'minecraft:model', 'model': 'axon:bron/%s_bez/%s%s' % (wariant, name, z)}
     for dod in OPTYKA:
         model = _flaga(dod, bez, model)
     return model
+
+
+def _bron(wariant, name):
+    """Model broni; przy broniach ze stopniami zużycia drugi float custom_model_data (AxonGuns: 0 jak nowa,
+    1, 2, 3 zajechana) wybiera teksturę. Brak drugiego floata = 0, więc stare egzemplarze wyglądają jak nowe."""
+    if name not in ZUZYCIE:
+        return _bron1(wariant, name)
+    return {'type': 'minecraft:range_dispatch', 'property': 'minecraft:custom_model_data', 'index': 1,
+            'fallback': _bron1(wariant, name),
+            'entries': [{'threshold': L - 0.5, 'model': _bron1(wariant, name, '_z%d' % L)} for L in (1, 2, 3)]}
 
 
 def _dispatch(guns, wariant, dostepne=None):
@@ -372,9 +386,23 @@ def pliki(z):
             # celowanie przez kolimator/holo: broń przesunięta, kropka na środku ekranu
             w.update({gen_dodatki.OPT_WARIANTY[v]: gen_dodatki._z_przesunieciem(w[v], delta[v])
                       for v in gen_dodatki.OPT_WARIANTY})
+        zuz = ['_z%d' % L for L in (1, 2, 3)
+               if 'assets/qualityarmory/textures/axon/%s_z%d.png' % (name, L) in names or
+               ('assets/qualityarmory/textures/axon/%s_z%d.png' % (name, L)) in EXTRA_NAMES]
+        if len(zuz) == 3:
+            ZUZYCIE.add(name)
+        else:
+            zuz = []
+
+        def tex(suf):
+            t = 'qualityarmory:axon/%s%s' % (name, suf)
+            return {'0': t, 'particle': t}
         for wariant, disp in w.items():
             model = {'parent': ref, 'display': disp}
             out[PREFIX + '%s/%s.json' % (wariant, name)] = (json.dumps(model, indent=1) + '\n').encode()
+            for suf in zuz:
+                model = {'parent': ref, 'display': disp, 'textures': tex(suf)}
+                out[PREFIX + '%s/%s%s.json' % (wariant, name, suf)] = (json.dumps(model, indent=1) + '\n').encode()
         try:
             bez = bez_przyrzadow(_model(z, ref))
         except (KeyError, ValueError):
@@ -385,6 +413,9 @@ def pliki(z):
             for wariant, disp in w.items():
                 child = {'parent': 'axon:bron/_bez/%s' % name, 'display': disp}
                 out[PREFIX + '%s_bez/%s.json' % (wariant, name)] = (json.dumps(child, indent=1) + '\n').encode()
+                for suf in zuz:
+                    child = {'parent': 'axon:bron/_bez/%s' % name, 'display': disp, 'textures': tex(suf)}
+                    out[PREFIX + '%s_bez/%s%s.json' % (wariant, name, suf)] = (json.dumps(child, indent=1) + '\n').encode()
     out.update(dod)
     out.update(celowniki.pliki())
     out.update(wybuchowe())

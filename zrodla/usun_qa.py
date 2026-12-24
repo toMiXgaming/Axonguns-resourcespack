@@ -86,7 +86,8 @@ def zmiany(z):
     stare = {r for r in stare if r.startswith(('qualityarmory:', 'axon:bron/'))}
     # modele broni, na które nic nie wskazuje (osierocone resztki z QA), też idą do kosza
     stare |= {'qualityarmory:' + n[len('assets/qualityarmory/models/'):-5] for n in names
-              if n.startswith(('assets/qualityarmory/models/gun/', 'assets/qualityarmory/models/melee/'))}
+              if n.startswith(('assets/qualityarmory/models/gun/', 'assets/qualityarmory/models/melee/'))
+              and n.endswith('.json')}   # nowsze zipy QA mają też wpisy katalogów
     if not stare:
         return {}, set()
 
