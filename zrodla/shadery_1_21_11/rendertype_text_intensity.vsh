@@ -57,7 +57,8 @@ bool axonUiLabel() {
 
 void main() {
     if (axonUiLabel()) {
-        sphericalVertexDistance = 0.0;
+        // -1 = znacznik napisu okna dla rendertype_text_intensity.fsh (prawdziwa odległość nie bywa ujemna)
+        sphericalVertexDistance = -1.0;
         cylindricalVertexDistance = 0.0;
         return;
     }
