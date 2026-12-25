@@ -17,6 +17,7 @@ CZAT = [
     ('elita', 'Lord_Pebble', 'kto idzie na zrzut?'),
     ('vip', 'PixelPanda', 'ja! czekajcie przy oazie'),
     ('gracz', 'Moonwalker', 'gdzie znajde siarke?'),
+    ('bot', 'Axi', 'siarke znajdziesz w jaskiniach :D'),
 ]
 
 
