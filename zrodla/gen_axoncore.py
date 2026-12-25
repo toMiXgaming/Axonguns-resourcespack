@@ -102,6 +102,8 @@ def pliki():
     files.update(pliki_pojemnikow())
     from gen_medyczne import pliki as pliki_medyczne   # przedmioty medyczne z build/ (python3 gen_medyczne.py)
     files.update(pliki_medyczne())
+    from gen_jedzenie import pliki as pliki_jedzenia   # własne jedzenie z build/ (python3 gen_jedzenie.py)
+    files.update(pliki_jedzenia())
     return files
 
 
