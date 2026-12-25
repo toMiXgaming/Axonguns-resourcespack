@@ -36,8 +36,9 @@ Zgodność z paczką AXON:
   ikonki przedmiotów okien (warsztat, panel, menu akcesoriów: ItemDisplay z jasnością 13/2, 13/3, 13/4) są
   ustawiane logiką paczki (axon_gs_item.glsl) i rysowane na warstwie okna.
 
-Sygnał rajdu: serwer przesuwa czas gracza o 1 000 000 dni; pora dnia i faza Księżyca się nie zmieniają.
-Shader widzi worldDay >= 1000000. Opcja "Czerwone niebo rajdu: Zawsze (test)" pokazuje efekt bez rajdu.
+Sygnał rajdu: serwer (AxonScoreboard 1.9.2+, opcja shadery.czerwone-niebo-rajdu) przesuwa czas gracza o 80 000 dni;
+pora dnia i faza Księżyca się nie zmieniają.
+Shader widzi worldDay >= 80000. Opcja "Czerwone niebo rajdu: Zawsze (test)" pokazuje efekt bez rajdu.
 
 Budowanie (po zmianie shaderów napisów w paczce):
   python3 shadery-iris/buduj_axon_shaders.py shadery-iris/AXON-Shaders zrodla/shadery AXON-Shaders.zip
