@@ -2253,15 +2253,28 @@ void main() {
         return;
     }
     if (axonHud == 25) {
-        vec4 glyph = axonGlyph(texCoord0) * vertexColor * ColorModulator;
-        // Napis okna jest nieprzezroczysty: brzeg litery mieszamy z grafitem paneli zamiast z tym, co jest pod spodem.
+        vec4 glyph = axonGlyph(texCoord0);
+        // Napis okna jest nieprzezroczysty i bez półprzezroczystego brzegu: piksel jest albo literą, albo go nie ma.
         // Napisy i pudełka mają różne czcionki, więc gra rysuje je w osobnych partiach w nieustalonej kolejności
-        // (np. z Iris/Sodium). Gdy napis idzie pierwszy, półprzezroczysty brzeg litery mieszał się z niebem świata,
-        // a pudełko rysowane potem nie przykrywało go (głębia), więc przez litery prześwitywało ruszające się niebo.
-        if (glyph.a < 0.2) {
+        // (np. z Iris/Sodium). Gdy napis szedł pierwszy, półprzezroczysty brzeg litery mieszał się z niebem świata,
+        // a pudełko rysowane potem nie przykrywało go (głębia), więc przez litery prześwitywało niebo. Mieszanie
+        // brzegu ze stałym grafitem (#129) dawało za to ciemną obwódkę liter na jaśniejszych tłach (szyna kart,
+        // wybrany wiersz, motywy), która wyglądała jak prześwit. Czcionka ma 4 teksele na piksel płótna, czyli
+        // mniej niż piksel ekranu na teksel, więc twardy próg na połowie pokrycia nie robi widocznych schodków.
+        if (glyph.a < 0.5) {
             discard;
         }
-        fragColor = vec4(mix(vec3(0.086, 0.09, 0.102), glyph.rgb, clamp((glyph.a - 0.2) / 0.8, 0.0, 1.0)), 1.0);
+        // Wjazd napisu (alfa koloru = postęp): rzadkie sito 4 × 4 zamiast przezroczystości, z tego samego powodu.
+        float show = vertexColor.a * ColorModulator.a;
+        if (show < 0.999) {
+            ivec2 fp = ivec2(gl_FragCoord.xy);
+            int b0 = ((fp.x ^ fp.y) & 1) * 2 + (fp.y & 1);
+            int b1 = (((fp.x >> 1) ^ (fp.y >> 1)) & 1) * 2 + ((fp.y >> 1) & 1);
+            if (show < (float(b0 * 4 + b1) + 0.5) / 16.0) {
+                discard;
+            }
+        }
+        fragColor = vec4(glyph.rgb * vertexColor.rgb * ColorModulator.rgb, 1.0);
         return;
     }
     if (axonHud == 23) {
