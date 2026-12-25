@@ -14,6 +14,7 @@ Tabliczki i kody znaków muszą się zgadzać z AxonScoreboard (pack/RankBadges.
 `pliki()` zwraca {ścieżka w zipie: bajty} i `providers()` wpisy do font/default.json;
 woła je tablica.pliki() (ten sam default.json), więc build_pack.py i dodaj_tablice.py biorą je same."""
 import io
+import json
 
 from PIL import Image
 
@@ -134,6 +135,18 @@ ICONS = {
         '...1111...',
         '..........',
     ],
+    'robot': [
+        '....33....',
+        '....11....',
+        '.11111111.',
+        '.12211221.',
+        '.12211221.',
+        '.11111111.',
+        '.11333311.',
+        '.11111111.',
+        '..1....1..',
+        '..........',
+    ],
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -147,7 +160,13 @@ RANGI = [
     ('elita',      0xEC03, 'ELITA',      'gwiazda', (230, 160, 25), (255, 250, 220), (255, 215, 60), (255, 255, 200), (255, 250, 210)),
     ('vip',        0xEC04, 'VIP',        'diament', (140, 70, 210), (250, 240, 255), (110, 230, 255), (230, 255, 255), None),
     ('gracz',      0xEC05, 'OCALAŁY',    'maska',    (105, 110, 118), (235, 235, 230), (125, 140, 100), (150, 220, 255), (70, 75, 70)),
+    # bot: pomocnik Axi (AXON-Helper), nie grupa LuckPerms
+    ('bot',        0xEC06, 'BOT',        'robot',   (190, 60, 190), (255, 240, 255), (225, 230, 240), (90, 230, 255), (255, 110, 210)),
 ]
+
+# Klucze tłumaczeń z plakietką: plugin wysyła Component.translatable(klucz) z napisem zastępczym,
+# więc gracz z paczką widzi znak plakietki, a bez paczki zwykły napis (np. [BOT]) zamiast kwadracika.
+LANG = {'axon.plakietka.bot': chr(0xEC06)}
 
 
 def _mix(c, k):
@@ -295,7 +314,10 @@ def pliki():
     bledy = sprawdz(imgs)
     if bledy:
         raise SystemExit('rangi: ' + '; '.join(bledy))
-    return {FONT_DIR + key + '.png': _png(img) for key, img in imgs.items()}
+    files = {FONT_DIR + key + '.png': _png(img) for key, img in imgs.items()}
+    # en_us to język bazowy klienta: klucz działa przy każdym wybranym języku
+    files['assets/axon/lang/en_us.json'] = json.dumps(LANG, ensure_ascii=False, indent=2).encode('utf-8')
+    return files
 
 
 if __name__ == '__main__':
