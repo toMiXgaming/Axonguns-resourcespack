@@ -147,6 +147,30 @@ ICONS = {
         '..1....1..',
         '..........',
     ],
+    'globus': [
+        '...1111...',
+        '.11221111.',
+        '.12222113.',
+        '1112221111',
+        '1111211221',
+        '1111112221',
+        '1121111221',
+        '.12211111.',
+        '.11111111.',
+        '...1111...',
+    ],
+    'koperta': [
+        '..........',
+        '1111111111',
+        '1211111121',
+        '1121111211',
+        '1112112111',
+        '1111331111',
+        '1111331111',
+        '1111111111',
+        '1111111111',
+        '..........',
+    ],
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -166,7 +190,14 @@ RANGI = [
 
 # Klucze tłumaczeń z plakietką: plugin wysyła Component.translatable(klucz) z napisem zastępczym,
 # więc gracz z paczką widzi znak plakietki, a bez paczki zwykły napis (np. [BOT]) zamiast kwadracika.
-LANG = {'axon.plakietka.bot': chr(0xEC06)}
+# Same żetony (bez tabliczki z napisem) przed imieniem pomocnika: rodzaj wiadomości.
+# (klucz, znak, ikona, kolor żetonu, ikona 1, ikona 2, ikona 3)
+KANALY = [
+    ('globus',  0xEC07, 'globus',  (215, 150, 30), (60, 140, 235), (80, 200, 90), (235, 245, 255)),   # publiczna
+    ('koperta', 0xEC08, 'koperta', (190, 60, 190), (250, 248, 240), (190, 185, 175), (230, 40, 90)),   # prywatna
+]
+
+LANG = {'axon.plakietka.bot': chr(0xEC06), 'axon.kanal.publiczny': chr(0xEC07), 'axon.kanal.prywatny': chr(0xEC08)}
 
 
 def _mix(c, k):
@@ -270,8 +301,21 @@ def plakietka(key):
     return img
 
 
+def zeton(key):
+    _, cp, icon, base, i1, i2, i3 = next(k for k in KANALY if k[0] == key)
+    img = Image.new('RGBA', (H, H))
+    _icon(img, 0, icon, (i1, i2, i3), base)   # jak żeton plakietki rangi (_icon przyciemnia o 35%)
+    return img
+
+
+def _znaki():
+    return [(r[0], r[1]) for r in RANGI] + [(k[0], k[1]) for k in KANALY]
+
+
 def obrazy():
-    return {r[0]: plakietka(r[0]) for r in RANGI}
+    imgs = {r[0]: plakietka(r[0]) for r in RANGI}
+    imgs.update({k[0]: zeton(k[0]) for k in KANALY})
+    return imgs
 
 
 def advance(img):
@@ -297,16 +341,17 @@ def sprawdz(imgs=None):
     for key, img in imgs.items():
         if img.width > 256 or img.height > 256:
             bledy.append('%s: obrazek %s większy niż 256 px' % (key, img.size))
-    if len({r[1] for r in RANGI}) != len(RANGI):
+    znaki = _znaki()
+    if len({cp for _, cp in znaki}) != len(znaki):
         bledy.append('powtórzony znak rangi')
-    if any(not 0xEC00 <= r[1] <= 0xEC1F for r in RANGI):
+    if any(not 0xEC00 <= cp <= 0xEC1F for _, cp in znaki):
         bledy.append('znak rangi poza U+EC00–U+EC1F')
     return bledy
 
 
 def providers():
     return [{'type': 'bitmap', 'file': FONT_REF + key + '.png', 'height': HEIGHT, 'ascent': ASCENT,
-             'chars': [chr(cp)]} for key, cp, *_ in RANGI]
+             'chars': [chr(cp)]} for key, cp in _znaki()]
 
 
 def pliki():

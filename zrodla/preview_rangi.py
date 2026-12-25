@@ -17,7 +17,8 @@ CZAT = [
     ('elita', 'Lord_Pebble', 'kto idzie na zrzut?'),
     ('vip', 'PixelPanda', 'ja! czekajcie przy oazie'),
     ('gracz', 'Moonwalker', 'gdzie znajde siarke?'),
-    ('bot', 'Axi', 'siarke znajdziesz w jaskiniach :D'),
+    ('bot+globus', 'Axi', 'siarke znajdziesz w jaskiniach :D'),
+    ('bot+koperta', 'Axi', 'to widzisz tylko ty'),
 ]
 
 
@@ -51,10 +52,11 @@ def czat(imgs):
     for i, (key, nick, msg) in enumerate(CZAT):
         y = pad + i * line
         x = pad
-        img = imgs[key]
-        # znak: ascent 8, wiersz tekstu ma linię bazową 7 px pod górą wiersza (+1 px odstępu)
-        box.alpha_composite(img, (x, y))
-        x += (rangi.advance(img) + 4) * S   # advance znaku + spacja (4 px)
+        for k in key.split('+'):   # kilka znaków po kolei, np. bot+globus
+            img = imgs[k]
+            # znak: ascent 8, wiersz tekstu ma linię bazową 7 px pod górą wiersza (+1 px odstępu)
+            box.alpha_composite(img, (x, y))
+            x += (rangi.advance(img) + 4) * S   # advance znaku + spacja (4 px)
         for txt, col in ((nick, (255, 255, 255)), ('  »  ', (120, 120, 120)), (msg, (230, 230, 230))):
             d.text((x + S, y + S + 1), txt, font=f, fill=(40, 40, 40, 255))
             d.text((x, y + 1), txt, font=f, fill=col + (255,))
@@ -74,7 +76,7 @@ def galeria(imgs, k=4):
     for i, (key, img) in enumerate(imgs.items()):
         y = gap + i * (rangi.H * k + gap)
         out.alpha_composite(img.resize((img.width * k, img.height * k), Image.NEAREST), (gap, y))
-        cp = next(r[1] for r in rangi.RANGI if r[0] == key)
+        cp = dict(rangi._znaki())[key]
         d.text((w - 290, y + 30), 'U+%04X  %s' % (cp, key), font=f,
                fill=(200, 205, 215))
     return out
