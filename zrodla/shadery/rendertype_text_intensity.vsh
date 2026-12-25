@@ -57,7 +57,8 @@ bool axonUiLabel() {
 
 void main() {
     if (axonUiLabel()) {
-        vertexDistance = 0.0;
+        // -1 = znacznik napisu okna dla rendertype_text_intensity.fsh (prawdziwa odległość nie bywa ujemna)
+        vertexDistance = -1.0;
         return;
     }
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
