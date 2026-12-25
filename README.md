@@ -606,6 +606,12 @@ Dopisanie do gotowych zipów: `python3 zrodla/gen_medyczne.py && python3 zrodla/
 od nowa `default.json` i `hud.json` z generatora tablicy). Pełna przebudowa: `gen_axoncore.pliki()` bierze
 przedmioty z `build/`.
 
+## Jedzenie AxonCore
+
+Własne potrawy Axon-items (`zrodla/gen_jedzenie.py`, silnik z `gen_narzedzia.py`, układ jak przedmioty medyczne): `axon:konserwa` (konserwa turystyczna), `axon:bigos` (bigos w słoiku), `axon:pierogi` (talerz pierogów), `axon:suchary` (paczka sucharów wojskowych), `axon:konfitura` (słoik konfitury). Modele 3D `axon:block/<nazwa>` z teksturą `axon:item/jedz_<nazwa>` 256×256. Słoiki nie mają pełnej szklanej ścianki, tylko dno, ramię i odblaski, więc widać zawartość. Podgląd: `podglady/jedzenie.png`.
+
+Dopisanie do gotowych zipów: `python3 zrodla/gen_jedzenie.py && python3 zrodla/dodaj_jedzenie.py` (kopiuje też pliki do `modele/axoncore/`). Pełna przebudowa: `gen_axoncore.pliki()` bierze je z `build/`.
+
 ## Beczki i skrzynie: nowy silnik
 
 `zrodla/gen_pojemniki.py` (silnik z `gen_narzedzia.py`) zastępuje beczki i skrzynie z `axoncore/barrels.py` i `crates.py`. Beczki są teraz okrągłe (stopniowany okrąg z pasów, żebra, kołnierze, wieko z korkami), a rozbite mają poszarpany brzeg, łup i wieko obok. Skrzynie to drewniana, narzędziowa, szafka medyczna, karton z puszkami, wojskowa i elitarna, każda z własną teksturą 256×256 (`axon:item/poj_<nazwa>`). Beczka i otwarta beczka z Minecrafta używają tych samych modeli (tekstury w `axon:block/vanilla/poj_*`). Uruchomienie: `python3 zrodla/gen_pojemniki.py`, potem `python3 zrodla/podmien_pojemniki.py` (podmienia trzy zipy i sprawdza paczkę). `gen_axoncore.py` dopisuje te pliki do swojego wyniku. Drewno w narzędziach ma teraz poprawnie ułożone włókna (wzdłuż osi elementu). Podglądy: `podglady/axoncore-beczki.png`, `podglady/axoncore-skrzynie.png`.
