@@ -2240,12 +2240,15 @@ vec4 axonGlyph(vec2 uv) {
     vec4 c10 = texelFetch(Sampler0, clamp(i + ivec2(1, 0), ivec2(0), hi), 0);
     vec4 c01 = texelFetch(Sampler0, clamp(i + ivec2(0, 1), ivec2(0), hi), 0);
     vec4 c11 = texelFetch(Sampler0, clamp(i + ivec2(1, 1), ivec2(0), hi), 0);
-    c00.rgb *= c00.a;
-    c10.rgb *= c10.a;
-    c01.rgb *= c01.a;
-    c11.rgb *= c11.a;
-    vec4 c = mix(mix(c00, c10, w.x), mix(c01, c11, w.x), w.y);
-    return c.a > 0.0 ? vec4(c.rgb / c.a, c.a) : vec4(0.0);
+    float a = mix(mix(c00.a, c10.a, w.x), mix(c01.a, c11.a, w.x), w.y);
+    // Kolor bierzemy z najbardziej kryjącego z czterech tekseli, i tylko gdy jest pełny. Półprzezroczyste
+    // teksele glifów TTF w atlasie mają przekłamany kolor (np. fiolet ok. 0,55 / 0,23 / 0,77 zamiast bieli),
+    // a mieszany z nich kolor dawał fioletowe piksele na brzegach liter, wyglądające jak prześwit.
+    vec4 m = c00;
+    if (c10.a > m.a) m = c10;
+    if (c01.a > m.a) m = c01;
+    if (c11.a > m.a) m = c11;
+    return vec4(m.a > 0.99 ? m.rgb : vec3(1.0), a);
 }
 
 void main() {
