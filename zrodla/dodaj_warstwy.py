@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Dopisuje płaskie warstwy pancerza z gen_warstwy.py (equipment axon:<zestaw> + tekstury humanoid/leggings)
+"""Dopisuje pancerze z gen_warstwy.py (warstwy na postaci i ikony z gen_pancerze_ikony.py)
 do gotowych zipów paczki, bez przebudowy całości. build_pack.py robi to samo przy pełnej przebudowie.
 Bez argumentów obrabia wszystkie trzy zipy z katalogu głównego repo."""
 import hashlib, os, sys, zipfile
@@ -17,7 +17,7 @@ def dodaj(path, files):
         for info, data in entries:
             zout.writestr(info, data)
         for fn, data in sorted(files.items()):
-            zi = zipfile.ZipInfo(fn, date_time=(2026, 11, 11, 0, 0, 0))
+            zi = zipfile.ZipInfo(fn, date_time=(2026, 12, 26, 0, 0, 0))
             zi.compress_type = zipfile.ZIP_DEFLATED
             zi.external_attr = 0o644 << 16
             zout.writestr(zi, data)
