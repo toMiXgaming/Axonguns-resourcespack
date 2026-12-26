@@ -18,7 +18,7 @@ from gen_narzedzia import Tool, MATS
 from gen_przedmioty import octo
 
 OUT = N.OUT
-NAMES = ['bandage', 'tourniquet', 'first_aid_kit', 'military_medkit', 'splint', 'painkillers', 'surgical_kit',
+NAMES = ['bandage', 'tourniquet', 'small_medkit', 'first_aid_kit', 'military_medkit', 'splint', 'painkillers', 'surgical_kit',
          'ogniwo_paliwowe']
 
 MATS.update({
@@ -154,6 +154,27 @@ def first_aid_kit():
     tape(t, (x1 - 3.6, y1 + 0.3, z1 - 1.0), (x1 - 1.2, y1 + 0.38, z1 + 0.12))
     for xs in (x0 + 0.8, x0 + 1.6, x0 + 2.4):                                                 # ręczny szew
         t.box((xs, 0.6, z1), (xs + 0.3, 1.2, z1 + 0.1), 'white_patch', 'stitch')
+    return t
+
+
+def small_medkit():
+    """Mała apteczka: niewielka kremowa puszka z PRL-u z czerwonym krzyżem na wieczku, zawiasem, zatrzaskiem
+    i kawałkiem bandaża wystającym spod wieczka. Mniejsza i płaska, żeby nie myliła się z czerwoną apteczką."""
+    t = Tool('med_small_medkit')
+    x0, x1, z0, z1 = 4.0, 12.0, 5.0, 11.0
+    y1 = 2.6
+    t.box((x0, 0.0, z0), (x1, y1, z1), 'enamel', 'body')                                     # puszka
+    t.box((x0 - 0.15, y1 - 0.1, z0 - 0.15), (x1 + 0.15, y1 + 0.7, z1 + 0.15), 'plastic', 'lid')  # wieczko
+    t.box((x0 + 0.3, y1 + 0.7, z0 + 0.3), (x1 - 0.3, y1 + 0.82, z1 - 0.3), 'plastic', 'lidtop')
+    cross_top(t, 6.2, 9.8, 6.2, 9.8, y1 + 0.82, mat='redcross')
+    t.box((x0 + 1.0, y1 - 0.2, z1 + 0.15), (x1 - 1.0, y1 + 0.3, z1 + 0.4), 'steel', 'hinge')   # zawias z tyłu
+    t.box((7.3, y1 - 0.6, z0 - 0.45), (8.7, y1 + 0.5, z0 - 0.15), 'steel_l', 'latch')         # zatrzask z przodu
+    t.box((7.5, y1 - 0.9, z0 - 0.3), (8.5, y1 - 0.6, z0 - 0.05), 'steel', 'latchbase')
+    t.box((x0 + 0.6, 0.8, z0 - 0.06), (x0 + 3.4, 1.8, z0), 'label', 'label')                  # naklejka
+    t.box((x0 + 0.9, 1.15, z0 - 0.1), (x0 + 3.1, 1.4, z0 - 0.06), 'redcross', 'stripe')
+    t.box((x1 - 0.2, y1 - 0.05, z0 + 1.2), (x1 + 1.4, y1 + 0.1, z0 + 3.0), 'gauze', 'gauze')  # bandaż spod wieczka
+    t.box((x1 + 1.0, 0.0, z0 + 1.3), (x1 + 1.4, y1 - 0.05, z0 + 2.9), 'gauze_d', 'gauzedown')
+    t.box((x0 + 1.2, 0.3, z1), (x0 + 2.0, 1.1, z1 + 0.08), 'rust', 'chip') if 'rust' in MATS else None
     return t
 
 
