@@ -19,7 +19,7 @@ from gen_przedmioty import octo
 
 OUT = N.OUT
 NAMES = ['bandage', 'tourniquet', 'small_medkit', 'first_aid_kit', 'military_medkit', 'splint', 'painkillers', 'surgical_kit',
-         'ogniwo_paliwowe']
+         'ogniwo_paliwowe', 'adrenaline']
 
 MATS.update({
     'gauze': dict(kind='t_cloth', base=(226, 222, 206), wear=(244, 242, 232), edge=0.25, stain=(196, 186, 160)),
@@ -38,6 +38,10 @@ MATS.update({
     'glass_rim': dict(kind='t_rubber', base=(150, 170, 160), wear=(210, 226, 220), edge=0.4),
     'hazard_y': dict(kind='t_metal', base=(112, 112, 116), wear=(180, 180, 184), edge=0.5, rust=0.2, paint=(214, 172, 40), chip=0.5),
     'enamel': dict(kind='t_rubber', base=(206, 208, 198), wear=(236, 238, 230), edge=0.35),
+    'adr_body': dict(kind='t_rubber', base=(214, 178, 40), wear=(240, 214, 96), edge=0.35),
+    'adr_tip': dict(kind='t_rubber', base=(222, 104, 28), wear=(248, 150, 70), edge=0.35),
+    'adr_cap': dict(kind='t_rubber', base=(40, 92, 176), wear=(86, 138, 214), edge=0.35),
+    'adr_window': dict(kind='t_rubber', base=(176, 210, 220), wear=(226, 244, 250), edge=0.3),
 })
 
 # wspólny układ w ręce, na ziemi i w ekwipunku (model leży w kratce 0..16, spodem na y = 0)
@@ -306,6 +310,32 @@ def ogniwo_paliwowe():
     tape(t, (x + 3.2, 1.6, z - 0.3), (x + 3.32, 4.8, z + 0.3))
     t.box((x - 2.2, 2.0, z + 2.95), (x - 0.6, 3.6, z + 3.06), 'rust', 'rustp')
     t.box((x + 0.8, 9.0, z - 3.06), (x + 2.2, 10.6, z - 2.95), 'rust', 'rustp')
+    return t
+
+
+def hrund(t, x0, x1, y, z, r, mat, tag='hrund'):
+    """Poziomy walec wzdłuż osi x (przekrój ośmiokąta z dwóch prostopadłościanów)."""
+    t.box((x0, y - r, z - r * 0.42), (x1, y + r, z + r * 0.42), mat, tag)
+    t.box((x0, y - r * 0.42, z - r), (x1, y + r * 0.42, z + r), mat, tag)
+    t.box((x0 + 0.02, y - r * 0.8, z - r * 0.8), (x1 - 0.02, y + r * 0.8, z + r * 0.8), mat, tag)
+
+
+def adrenaline():
+    """Adrenalina: wojskowy autowstrzykiwacz (gruby długopis). Żółty korpus z okienkiem leku i etykietą,
+    niebieska zawleczka bezpieczeństwa z tyłu, pomarańczowa końcówka igły z przodu, owinięty taśmą."""
+    t = Tool('med_adrenaline')
+    y, z = 1.4, 8.0
+    hrund(t, 3.0, 12.0, y, z, 1.35, 'adr_body', 'body')                      # korpus
+    hrund(t, 12.0, 14.2, y, z, 1.15, 'adr_tip', 'tip')                       # końcówka (pomarańczowa)
+    hrund(t, 14.2, 14.5, y, z, 0.6, 'steel_d', 'nozzle')
+    hrund(t, 1.2, 3.0, y, z, 1.05, 'adr_cap', 'cap')                         # zawleczka (niebieska)
+    t.box((0.6, y - 0.35, z - 0.35), (1.2, y + 0.35, z + 0.35), 'adr_cap', 'capend')
+    t.box((6.0, y + 0.9, z - 1.42), (9.6, y + 1.25, z - 1.36), 'adr_window', 'window')  # okienko z lekiem (bok)
+    t.box((6.0, y + 1.3, z - 0.9), (9.6, y + 1.38, z + 0.9), 'label', 'label')         # etykieta na wierzchu
+    t.box((6.4, y + 1.38, z - 0.25), (8.2, y + 1.42, z + 0.25), 'redcross', 'stripe')
+    t.box((8.6, y + 1.38, z - 0.5), (9.2, y + 1.42, z + 0.5), 'black', 'text')
+    for xs in (4.2, 10.6):                                                  # taśma owinięta dookoła
+        hrund(t, xs, xs + 0.8, y, z, 1.45, 'tape_g', 'tape')
     return t
 
 
