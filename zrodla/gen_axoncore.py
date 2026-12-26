@@ -104,6 +104,8 @@ def pliki():
     files.update(pliki_medyczne())
     from gen_jedzenie import pliki as pliki_jedzenia   # własne jedzenie z build/ (python3 gen_jedzenie.py)
     files.update(pliki_jedzenia())
+    from gen_rozpoznawanie import pliki as pliki_kolka   # kółko „Rozpoznawanie…” w oknie ciała (python3 gen_rozpoznawanie.py)
+    files.update(pliki_kolka())
     return files
 
 
