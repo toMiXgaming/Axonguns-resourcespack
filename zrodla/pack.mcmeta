@@ -12,6 +12,8 @@
       {"formats": [34, 45], "min_format": 34, "max_format": 45, "directory": "axon_1_21_0"},
       {"formats": [34, 41], "min_format": 34, "max_format": 41, "directory": "axon_shadery_1_21_0"},
       {"formats": [42, 55], "min_format": 42, "max_format": 55, "directory": "axon_shadery"},
+      {"formats": [63, 64], "min_format": 63, "max_format": 64, "directory": "axon_shadery_1_21_6"},
+      {"formats": [69, 69], "min_format": 69, "max_format": 69, "directory": "axon_shadery_1_21_9"},
       {"formats": [75, 75], "min_format": 75, "max_format": 75, "directory": "axon_shadery_1_21_11"}
     ]
   }

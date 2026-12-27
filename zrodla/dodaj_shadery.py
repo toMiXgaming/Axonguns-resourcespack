@@ -4,6 +4,8 @@
 Shadery są tylko w nakładkach (overlays), tak jak robi to build_pack.py:
 - axon_shadery/        (1.21.2-1.21.5)  z zrodla/shadery,
 - axon_shadery_1_21_0/ (1.21-1.21.1)   z zrodla/shadery bez przestrzeni nazw minecraft:,
+- axon_shadery_1_21_6/  (1.21.6-1.21.8)  z zrodla/shadery_1_21_6 (shadery_starsze.py),
+- axon_shadery_1_21_9/  (1.21.9-1.21.10) z zrodla/shadery_1_21_9 (shadery_starsze.py),
 - axon_shadery_1_21_11/ (1.21.11)      z zrodla/shadery_1_21_11.
 pack.mcmeta jest brany z zrodla/pack.mcmeta (tam są wpisy nakładek).
 Stare shadery w assets/minecraft/shaders/ (poza nakładkami) są usuwane, bo psują 1.21.11.
@@ -34,8 +36,9 @@ def shader_files():
         data = open(os.path.join(HERE, 'shadery', name), 'rb').read()
         files['axon_shadery' + _dir(name) + name] = data
         files['axon_shadery_1_21_0' + _dir(name) + name] = data.replace(b'"minecraft:core/', b'"').replace(b'<minecraft:', b'<')
-    for name in sorted(os.listdir(os.path.join(HERE, 'shadery_1_21_11'))):
-        files['axon_shadery_1_21_11' + _dir(name) + name] = open(os.path.join(HERE, 'shadery_1_21_11', name), 'rb').read()
+    for folder in ('shadery_1_21_6', 'shadery_1_21_9', 'shadery_1_21_11'):
+        for name in sorted(os.listdir(os.path.join(HERE, folder))):
+            files['axon_' + folder + _dir(name) + name] = open(os.path.join(HERE, folder, name), 'rb').read()
     files['pack.mcmeta'] = open(os.path.join(HERE, 'pack.mcmeta'), 'rb').read()
     return files
 
@@ -49,7 +52,8 @@ def scanner_files():
 def main():
     files = shader_files()
     files.update(scanner_files())
-    overlays = ('axon_shadery/', 'axon_shadery_1_21_0/', 'axon_shadery_1_21_11/')
+    overlays = ('axon_shadery/', 'axon_shadery_1_21_0/', 'axon_shadery_1_21_6/', 'axon_shadery_1_21_9/',
+                'axon_shadery_1_21_11/')
     import dekoracje_v4
     files.update(dekoracje_v4.files())
     import ui2_czcionka   # czcionka okien UI v2 (rozmiary pudełek w tekselach, zob. axon_ui2.glsl)

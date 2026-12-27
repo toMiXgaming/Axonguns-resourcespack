@@ -9,8 +9,9 @@ One zip for every 1.21.x (pack.mcmeta lists formats 34-75 and the overlays):
   custom_model_data entries are written again as old-style "overrides" on the vanilla
   item models (legacy_1_21_0/), and axon:<name> gets a models/item/ model for item_model.
 - axon_shadery (1.21.2-1.21.5) and axon_shadery_1_21_0 (1.21-1.21.1): the AxonMap core
-  shaders. 1.21.6+ uses a different shader format: axon_shadery_1_21_11 (format 75 only)
-  has the same shaders rewritten for 1.21.11 (zrodla/shadery_1_21_11); 1.21.6-1.21.10 get none."""
+  shaders. 1.21.6+ uses a different shader format: axon_shadery_1_21_11 (format 75) has the
+  same shaders rewritten for 1.21.11 (zrodla/shadery_1_21_11); axon_shadery_1_21_6 (63-64) and
+  axon_shadery_1_21_9 (69) are generated from them by shadery_starsze.py."""
 import hashlib, io, json, os, sys, zipfile
 from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -142,13 +143,18 @@ def main():
     shaders = os.path.join(HERE, 'shadery')   # AxonMap: full screen map shader (rendertype_text)
     for fn in sorted(os.listdir(shaders)):
         data = open(os.path.join(shaders, fn), 'rb').read()
-        repl['axon_shadery/assets/minecraft/shaders/core/' + fn] = data
+        target = 'include/' if fn.endswith('.glsl') else 'core/'
+        repl['axon_shadery/assets/minecraft/shaders/%s%s' % (target, fn)] = data
         # 1.21-1.21.1: shader names and #moj_import paths without a namespace
         old = data.replace(b'"minecraft:core/', b'"').replace(b'<minecraft:', b'<')
-        repl['axon_shadery_1_21_0/assets/minecraft/shaders/core/' + fn] = old
-    shaders = os.path.join(HERE, 'shadery_1_21_11')   # the same shaders in the 1.21.11 format (UBO blocks)
-    for fn in sorted(os.listdir(shaders)):
-        repl['axon_shadery_1_21_11/assets/minecraft/shaders/core/' + fn] = open(os.path.join(shaders, fn), 'rb').read()
+        repl['axon_shadery_1_21_0/assets/minecraft/shaders/%s%s' % (target, fn)] = old
+    # the same shaders in the UBO format: 1.21.6-1.21.8, 1.21.9-1.21.10 (shadery_starsze.py) and 1.21.11
+    for folder in ('shadery_1_21_6', 'shadery_1_21_9', 'shadery_1_21_11'):
+        shaders = os.path.join(HERE, folder)
+        for fn in sorted(os.listdir(shaders)):
+            target = 'include/' if fn.endswith('.glsl') else 'core/'
+            repl['axon_%s/assets/minecraft/shaders/%s%s' % (folder, target, fn)] = \
+                open(os.path.join(shaders, fn), 'rb').read()
     from dodaj_reaktor import reactor_files   # reaktor AxonPlot (gen_reactor.py)
     repl.update(reactor_files())
     # AXON-Structure: zrzut (gen_zrzut.py), przedmiot axon:zrzut z modelem axon:block/zrzut
