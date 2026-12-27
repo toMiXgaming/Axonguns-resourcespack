@@ -97,7 +97,7 @@ Jedna paczka działa na wszystkich wersjach 1.21.x. `pack.mcmeta` deklaruje form
 
 **`invariant gl_Position`:** każdy nasz `.vsh` ma `invariant gl_Position;`. Duży `rendertype_text.vsh` sterownik kompiluje inaczej niż `entity.vsh`, więc pozycja litery na tabliczce i deski różniła się o ułamek i z daleka napisy (tabliczki, dymki NPC) przeplatały się z deską i były rozmyte (potwierdzone u gracza z Sodium/Iris na 1.21.11). Nowy `.vsh` też musi mieć tę linię.
 
-Od 1.21.6 shadery mają inny format. Na 1.21.11 dodaje je nakładka `axon_shadery_1_21_11`, na 1.21.6–1.21.10 paczka nie ma shaderów (pełny ekran tam nie działa). Na 1.21–1.21.1 nie ma komponentu `item_model`, więc rekwizyty AXON-Structure (zrzut, meble, auta) wyświetlają się tylko od 1.21.2; bronie, skiny i reaktor działają wszędzie.
+Od 1.21.6 shadery mają inny format. Na 1.21.11 dodaje je nakładka `axon_shadery_1_21_11`, na 1.21.6–1.21.8 `axon_shadery_1_21_6`, a na 1.21.9–1.21.10 `axon_shadery_1_21_9`. Dwie starsze powstają z shaderów 1.21.11 skryptem `zrodla/shadery_starsze.py <katalog z jarami klienta>`: po każdej zmianie w `zrodla/shadery_1_21_11/` uruchom go i przebuduj zipy. Wszystkie trzy kompilują się i linkują z shaderami vanilli (glslangValidator), ale w grze 1.21.6–1.21.10 nie były sprawdzone. Na 1.21–1.21.1 nie ma komponentu `item_model`, więc rekwizyty AXON-Structure (zrzut, meble, auta) wyświetlają się tylko od 1.21.2; bronie, skiny i reaktor działają wszędzie.
 
 Paczka była wczytana w prawdziwym kliencie 1.21.1, 1.21.3, 1.21.5 i 1.21.11 (bez błędów modeli i shaderów; na 1.21.1 i 1.21.3 sprawdzone, że nakładka z `overrides` się wczytuje). `QualityArmory-21-axon-1.21.11.zip` to teraz kopia tej samej paczki, zostawiona, żeby stare linki działały.
 
@@ -313,7 +313,7 @@ Dopisanie do gotowego zipa (razem z kopią `-1.21.11`): `zrodla/dodaj_axoncore.p
 | Narzędzia 3D | `steel_axe`, `steel_pickaxe`, `steel_shovel`, `steel_hoe`, `hardened_axe`, `hardened_pickaxe` | jak wyżej |
 | Narzędzia vanilla | drewniane, kamienne i diamentowe (żelazne zostają vanilla): siekiera, kilof, łopata, motyka (po ok. 45–55 elementów, własna tekstura 256×256, lekki klimat rdzy) | nadpisane `minecraft:item/<narzędzie>`, u wszystkich |
 | Bloki vanilla | stół rzemieślniczy, piec (zwykły i zapalony), ognisko (zapalone i zgaszone), beczka (zamknięta i otwarta), skrzynia pojedyncza i podwójna | nadpisane modele bloków i tekstura `entity/chest`, u wszystkich |
-| Stanowiska | `warsztat_t1`, `warsztat_t2`, `warsztat_t3` (każdy też z `_zuzycie1`, `_zuzycie2`, `_zuzycie3`), `piec_hutniczy`, `piec_hutniczy_on`, `recykler`, `recykler_kolo`, `stol_badan` | wyświetlacz przedmiotu, jedna kratka, przód na południe |
+| Stanowiska | `warsztat_t1`, `warsztat_t2`, `warsztat_t3` (każdy też z `_zuzycie1`, `_zuzycie2`, `_zuzycie3`), `piec_hutniczy`, `piec_hutniczy_on`, `recykler`, `recykler_kolo`, `stol_badan`, `stol_naprawczy` | wyświetlacz przedmiotu, jedna kratka, przód na południe |
 | Pojemniki | `beczka`, `beczka_paliwa`, `beczka_rdza` (każda też jako `_rozbita`), `skrzynia_drewniana`, `skrzynka_narzedziowa`, `szafka_medyczna`, `skrzynka_jedzenie`, `skrzynia_wojskowa` (2 kratki), `skrzynia_elitarna`, `spadochron` | wyświetlacz przedmiotu, przód na południe |
 | Wraki | `wrak_fiat_126p`, `wrak_polonez`, `wrak_zuk`, `wrak_nysa`, `wrak_star_266`, `wrak_autosan`, `wrak_ursus`, `wrak_wsk` | rekwizyt z sekcji `modele:` struktury, przód na północ |
 

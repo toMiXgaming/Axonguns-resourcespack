@@ -215,3 +215,64 @@ def stol_badan():
     m.part((13, 19, 7.5), (16, 21, 10.5), 'olive', down='glow')
     return m
 S['stol_badan'] = stol_badan()
+
+# ---------------------------------------------------------------- Stół rusznikarza: karabin w imadłach, tablica z przyborami
+def stol_naprawczy():
+    m = Station()
+    for x, z in ((0.5, 0.5), (14, 0.5), (0.5, 10), (14, 10)):                    # nogi z kątowników
+        m.part((x, 0, z), (x + 1.5, 10, z + 1.5), 'steel_dark')
+    m.part((1, 2.5, 1), (15, 3.5, 11), 'steel_dark', up='rail')                  # dolna półka
+    m.part((2.5, 3.5, 3), (8, 6.5, 9), 'olive', up='olive_chipped')              # skrzynka z częściami
+    m.part((4, 6.5, 5.5), (6.5, 7.2, 6.5), 'black')
+    m.part((9, 6.5, 0.2), (14, 10, 1), 'plank_dark', north='plank')              # szuflada
+    m.part((10.8, 8, -0.2), (12.2, 8.6, 0.2), 'brass')
+    m.part((-0.5, 10, -0.5), (16.5, 12, 12.5), 'plank', down='plank_dark')       # gruby blat
+    m.part((1, 12, 0.8), (15, 12.3, 9.2), 'rubber')                              # mata robocza
+    for x in (3.2, 10.8):                                                        # dwa imadła z filcowymi szczękami
+        m.part((x, 12.3, 3.6), (x + 1.8, 13, 7.6), 'steel_dark')
+        m.part((x, 13, 3.8), (x + 1.8, 15.4, 4.6), 'steel', up='steel_light')
+        m.part((x, 13, 6.4), (x + 1.8, 15.4, 7.2), 'steel', up='steel_light')
+        m.part((x + 0.2, 13.8, 4.6), (x + 1.6, 15.3, 4.95), 'cloth')
+        m.part((x + 0.2, 13.8, 6.05), (x + 1.6, 15.3, 6.4), 'cloth')
+        m.part((x + 0.6, 13.4, 2.6), (x + 1.2, 14, 3.8), 'steel_light', fragile=True)  # pokrętło
+    # karabin w imadłach: lufa, łoże, komora, magazynek i kolba
+    m.part((-0.8, 14.5, 5.25), (3.4, 15.1, 5.75), 'steel_dark')                  # lufa
+    m.part((0.2, 15.1, 5.35), (0.8, 16.0, 5.65), 'steel_dark', fragile=True)     # muszka
+    m.part((3.0, 13.9, 4.95), (5.2, 15.4, 6.05), 'wood')                         # łoże
+    m.part((5.2, 14.1, 4.95), (10.6, 15.9, 6.05), 'steel', up='steel_light')     # komora zamkowa
+    m.part((6.0, 15.9, 5.3), (9.6, 16.3, 5.7), 'steel_dark', fragile=True)       # szyna
+    m.part((6.4, 12.3, 5.15), (8.0, 14.1, 5.85), 'steel_dark', rot={'angle': -22.5, 'axis': 'z', 'origin': [7.2, 14.1, 5.5]})
+    m.part((8.8, 12.9, 5.2), (9.9, 14.1, 5.8), 'wood_dark')                      # chwyt
+    m.part((10.6, 14.0, 5.0), (12.8, 15.6, 6.0), 'wood')                         # kolba
+    m.part((12.8, 13.2, 5.0), (16.0, 15.6, 6.0), 'wood')
+    m.part((16.0, 13.0, 4.9), (16.6, 15.8, 6.1), 'rubber')                       # stopka
+    # olej, szmata, tacka z łuskami i śrubami
+    m.part((1.0, 12.3, 1.2), (2.8, 14.8, 3.0), 'red_paint')
+    m.part((1.6, 14.8, 1.8), (2.2, 15.6, 2.4), 'steel_dark', fragile=True)
+    m.part((1.8, 15.6, 2.0), (2.0, 17.0, 2.2), 'steel_light', fragile=True)
+    m.part((4.6, 12.3, 0.9), (7.6, 12.7, 2.9), 'cloth', rot={'angle': 22.5, 'axis': 'y', 'origin': [6.1, 12.5, 1.9]})
+    m.part((11.6, 12.3, 1.0), (15.0, 12.7, 3.4), 'steel_light')
+    for x, z in ((12.0, 1.4), (12.9, 2.3), (13.8, 1.5), (13.6, 2.6)):
+        m.part((x, 12.7, z), (x + 0.45, 13.5, z + 0.45), 'brass', fragile=True)
+    # tablica z przyborami
+    m.part((0.5, 12, 11.6), (1.8, 27, 12.9), 'steel_dark')
+    m.part((14.2, 12, 11.6), (15.5, 27, 12.9), 'steel_dark')
+    m.part((1.8, 13.5, 12.2), (14.2, 25.5, 12.8), 'cardboard')
+    m.part((0.2, 26.6, 11.2), (15.8, 27.8, 13.2), 'olive', up='olive_chipped')
+    for i, handle in enumerate(('red_paint', 'yellow_paint', 'red_paint', 'blue_enamel')):   # śrubokręty
+        x = 2.6 + i * 1.5
+        m.part((x, 21.5, 11.6), (x + 0.9, 24.5, 12.2), handle, fragile=True)
+        m.part((x + 0.25, 18.2 - (i % 2), 11.8), (x + 0.65, 21.5, 12.2), 'steel_light', fragile=True)
+    m.part((2.4, 16.2, 11.8), (13.6, 16.6, 12.2), 'brass', fragile=True)        # wycior
+    m.part((13.6, 15.9, 11.7), (14.1, 16.9, 12.2), 'wood', fragile=True)
+    m.part((9.4, 20.8, 11.7), (13.6, 22.4, 12.2), 'steel_dark', fragile=True)    # zapasowy zamek pistoletu
+    m.part((11.6, 18.6, 11.8), (13.0, 20.8, 12.2), 'wood_dark', fragile=True)
+    m.part((9.6, 23.2, 11.7), (13.6, 24.0, 12.2), 'wood', fragile=True)          # młotek
+    m.part((9.4, 22.9, 11.5), (10.4, 24.4, 12.2), 'steel', fragile=True)
+    # lampa z lupą na ramieniu
+    m.part((15.2, 12, 8.4), (16, 22, 9.2), 'steel_dark')
+    m.part((10.5, 21.2, 8.5), (16, 22, 9.1), 'steel_dark')
+    m.part((8.6, 20.2, 6.6), (11.6, 21.6, 9.6), 'olive', up='olive_chipped', down='glow')
+    return m
+S['stol_naprawczy'] = stol_naprawczy()
+
