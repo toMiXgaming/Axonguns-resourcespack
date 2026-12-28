@@ -456,12 +456,25 @@ class SolidModel(Model):
                     continue
                 if f == 'down' and a.frm[1] <= 0.001:
                     continue
-                X, Y, Z = self._grid(a, f, 3, 3)
+                # Siatka 3×3 w środku ściany nie widziała odsłoniętych brzegów (np. góra korpusu recyklera
+                # wokół mniejszej płyty), więc sprawdzamy też punkty tuż przy krawędziach.
+                X, Y, Z = self._edge_grid(a, f)
                 n = NORMAL[f]
                 if _inside(others, X + n[0] * 0.02, Y + n[1] * 0.02, Z + n[2] * 0.02).all():
                     continue
                 visible.append((i, f))
         return boxes, visible
+
+    @staticmethod
+    def _edge_grid(b, f, n=7, edge=0.02):
+        ua, us, va, vs = _axes(f)
+        uu = np.linspace(edge, 1 - edge, n)
+        U, V = np.meshgrid(uu, uu)
+        pos = [None] * 3
+        pos[AXIS[f]] = np.full(U.shape, _plane(b, f))
+        pos[ua] = b.frm[ua] + U * (b.to[ua] - b.frm[ua])
+        pos[va] = b.frm[va] + V * (b.to[va] - b.frm[va])
+        return pos
 
     @staticmethod
     def _grid(b, f, w, h, inset=0.0):
