@@ -54,6 +54,8 @@ def main():
     luski(OUT)
     from gen_bloki_bazowe import patch as bloki_bazowe   # bloki bazowe P1–P5 i młotek AxonPlot (gen_bloki_bazowe.py)
     bloki_bazowe(OUT)
+    from gen_spiwor import patch as spiwor   # śpiwór AxonPlot: polówka ze śpiworem zamiast red_bed (gen_spiwor.py)
+    spiwor(OUT)
     sys.path.insert(0, HERE)
     from sprawdz_paczke import main as sprawdz
     return sprawdz([SRC, OUT])
