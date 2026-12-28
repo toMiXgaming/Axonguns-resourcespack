@@ -223,6 +223,8 @@ def main():
     luski(DST)
     from gen_bloki_bazowe import patch as bloki_bazowe   # bloki bazowe P1–P5 i młotek AxonPlot (gen_bloki_bazowe.py)
     bloki_bazowe(DST)
+    from gen_spiwor import patch as spiwor   # śpiwór AxonPlot: polówka ze śpiworem zamiast red_bed (gen_spiwor.py)
+    spiwor(DST)
     dekoracje_v4.verify(DST)
     from sprawdz_paczke import main as sprawdz   # nie zostawiaj uszkodzonej paczki
     if sprawdz([DST]):

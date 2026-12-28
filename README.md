@@ -216,6 +216,15 @@ Obudowa ma wgłębienia, więc plugin pokazuje ją w skali 1,2 (inaczej prawdziw
 
 Model skrzyni zrzutu: oliwkowa skrzynia z okuciami, pasem ostrzegawczym, złożonym spadochronem na wieku i świecącą czerwoną lampą. Przedmiot `axon:zrzut` (komponent `item_model`, dowolny materiał), model `axon:block/zrzut`, tekstura `axon:item/zrzut` (64×64). Plugin AXON-Structure stawia w strukturze beczkę jako prawdziwy pojemnik i nad nią wyświetlacz przedmiotu z tym modelem; model jest odrobinę większy od bloku, więc beczki nie widać. Generator: `zrodla/gen_zrzut.py`, podgląd: `podglady/zrzut.png`.
 
+## Śpiwór (AxonPlot)
+
+Śpiwór na serwerze to zwykły blok `red_bed`, bo AxonPlot ustawia na nim punkt odrodzenia. Gra rysuje łóżko na stałe (materac na nóżkach) i paczka nie umie tego kształtu schować, więc `zrodla/gen_spiwor.py` robi z niego polówkę ze śpiworem:
+- `minecraft:entity/bed/red` – kształt łóżka przemalowany na polówkę (stalowa rama z rdzą, oliwkowe płótno),
+- `blockstates/red_bed.json` z modelami `axon:block/spiwor_glowa` i `axon:block/spiwor_nogi` – na płótnie leży oliwkowy, pikowany śpiwór z suwakiem, wywiniętym kołnierzem i zrolowaną poduszką (gra rysuje model bloku łóżka od 1.21.4; na 1.21–1.21.3 widać samą polówkę),
+- `items/red_bed.json` → `axon:block/spiwor_rolka` – w ekwipunku i w ręku śpiwór zwinięty w rulon z paskami (1.21.4+).
+
+Zmienia się każde czerwone łóżko. Tekstury są w `axon:block/`, bo model zwykłego bloku bierze tylko atlas bloków. `build_pack.py` i `buduj_1_21_11.py` wołają `patch()`, a gotowe zipy łata `python3 zrodla/gen_spiwor.py <zip>...`. Podgląd: `podglady/spiwor.png`.
+
 ## Rekwizyty do struktur (AXON-Structure)
 
 `zrodla/gen_rekwizyty.py` robi dwa modele stawiane przez plugin AXON-Structure jako wyświetlacze przedmiotów:
