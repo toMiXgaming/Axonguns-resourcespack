@@ -303,8 +303,21 @@ def hqm():
 
 
 def steel():
-    ic = ingot('iron', 19, mark=[(14, 13), (15, 13), (16, 13), (15, 14), (15, 12), (18, 14), (19, 14)])
-    ic.px(10, 21, 'rust', 2); ic.px(24, 17, 'rust', 3)
+    """Stal to ciemny dwuteownik, żeby nie wyglądała jak sztabka żelaza."""
+    ic = Icon(23)
+    # ściany z prawej (cień), od góry: półka, środnik, dolna półka
+    ic.add(mask_poly([(14, 11), (28, 5), (28, 8), (14, 14)]), 'dsteel', kind='flat', bias=-0.25)
+    ic.add(mask_poly([(11, 14), (25, 8), (25, 15), (11, 21)]), 'dsteel', kind='flat', bias=-0.35)
+    ic.add(mask_poly([(11, 21), (25, 15), (28, 15), (14, 21)]), 'dsteel', kind='flat', bias=0.25)
+    ic.add(mask_poly([(14, 21), (28, 15), (28, 18), (14, 24)]), 'dsteel', kind='flat', bias=-0.25)
+    # wierzch
+    ic.add(mask_poly([(4, 11), (18, 5), (28, 5), (14, 11)]), 'dsteel', kind='flat', bias=0.45)
+    # przekrój „I” z przodu
+    ic.add(mask_rect(4, 11, 15, 15), 'dsteel', bevel=1.0, bias=0.1)
+    ic.add(mask_rect(7, 15, 12, 21), 'dsteel', bevel=1.0)
+    ic.add(mask_rect(4, 21, 15, 25), 'dsteel', bevel=1.0, bias=0.1)
+    for x, y in ((18, 8), (23, 7)):
+        ic.px(x, y, 'dsteel', 1)
     return ic.render()
 
 
